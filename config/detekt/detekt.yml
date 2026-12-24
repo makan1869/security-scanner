@@ -1,0 +1,18 @@
+# Overrides on top of detekt's default config. Every rule of every built-in rule set is activated
+# via `allRules = true` in build.gradle.kts; only deviations are listed here, each with a reason.
+# Formatting is owned by ktfmt, so the ktlint wrapper rule set is not used.
+
+libraries:
+  LibraryEntitiesShouldNotBePublic:
+    # Detekt instantiates rule set providers and rules reflectively, so they must be public.
+    active: false
+
+naming:
+  FunctionNameMaxLength:
+    # Test names are descriptive sentences in backticks.
+    excludes: ['**/test/**']
+
+standard-library:
+  MultilineRawStringIndentation:
+    # ktfmt re-indents `trimIndent()` raw strings to the indentation of the opening quotes.
+    active: false

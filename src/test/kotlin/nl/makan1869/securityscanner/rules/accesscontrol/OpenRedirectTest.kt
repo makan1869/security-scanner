@@ -1,0 +1,175 @@
+package nl.makan1869.securityscanner.rules.accesscontrol
+
+import dev.detekt.api.Config
+import dev.detekt.test.lint
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class OpenRedirectTest {
+
+  private val rule = OpenRedirect(Config.empty)
+
+  @Test
+  fun `reports redirect prefix concatenation`() {
+    val code =
+        """
+        @GetMapping("/login")
+        fun login(@RequestParam next: String) = "redirect:" + next
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports redirect prefix template`() {
+    val code =
+        """
+        @GetMapping("/login")
+        fun login(@RequestParam next: String): String {
+            return "redirect:${'$'}next"
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports redirect template with expression`() {
+    val code =
+        """
+        @GetMapping("/login")
+        fun login(@RequestParam next: String) = "redirect:${'$'}{next.trim()}"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports RedirectView`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam url: String) = RedirectView(url)
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports sendRedirect`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam url: String, response: HttpServletResponse) { response.sendRedirect(url) }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports location header via URI create`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam url: String) = ResponseEntity.status(302).location(URI.create(url)).build<Void>()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports Location header with constant and string`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam url: String): ResponseEntity<Void> {
+            ResponseEntity.status(302).header(HttpHeaders.LOCATION, url).build<Void>()
+            return ResponseEntity.status(302).header("Location", url).build()
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `reports location property assignment`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam url: String) {
+            val headers = HttpHeaders()
+            headers.location = URI.create(url)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports redirect through local value`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam url: String): String {
+            val target = url
+            return "redirect:" + target
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report fixed redirect`() {
+    val code =
+        """
+        @GetMapping("/login")
+        fun login() = "redirect:/home"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `does not report fixed redirect with local value`() {
+    val code =
+        """
+        @GetMapping("/login")
+        fun login(@RequestParam id: String) = "redirect:/users"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `does not report outside request handlers`() {
+    val code =
+        """
+        fun go(@RequestParam url: String) = RedirectView(url)
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `does not report other headers`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam v: String) = ResponseEntity.ok().header("X-Custom", v).build<Void>()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `does not report template without redirect prefix`() {
+    val code =
+        """
+        @GetMapping("/go")
+        fun go(@RequestParam v: String) = "page-${'$'}v"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+}

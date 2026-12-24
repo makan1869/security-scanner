@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 [detekt 2](https://detekt.dev) rule sets that find [OWASP Top 10 (2025)](https://owasp.org/Top10/2025/)
-issues in Kotlin code, with dedicated rule sets for **Spring** and **Quarkus**.
+issues in Kotlin code. The project has special rule sets for **Spring** and **Quarkus**.
 
 ```kotlin
 // build.gradle.kts
@@ -27,31 +27,32 @@ injection. Use bind parameters (? / :name) and pass the values separately. [SqlI
 
 | Module | For | Docs |
 | --- | --- | --- |
-| `security-scanner-core` | Any Kotlin / JVM code: crypto, TLS, JDBC/JPA, XML, deserialization, JWT, logging, Gradle build scripts | [usage](docs/security-scanner-core/README.md) &middot; [rules](docs/security-scanner-core/rules.md) |
+| `security-scanner-core` | Any Kotlin or JVM code: cryptography, TLS, JDBC/JPA, XML, deserialization, JWT, logging, Gradle build scripts | [usage](docs/security-scanner-core/README.md) &middot; [rules](docs/security-scanner-core/rules.md) |
 | `security-scanner-spring` | Spring Framework, Boot, Security, Data (JPA, REST, MongoDB, Elasticsearch, Redis) and Shell (includes core) | [usage](docs/security-scanner-spring/README.md) &middot; [rules](docs/security-scanner-spring/rules.md) |
 | `security-scanner-quarkus` | Quarkus REST, Quarkus Security, Panache, Qute (includes core) | [usage](docs/security-scanner-quarkus/README.md) &middot; [rules](docs/security-scanner-quarkus/rules.md) |
-| `security-scanner-all` | Everything above | [usage](docs/security-scanner-all/README.md) |
+| `security-scanner-all` | All of the above | [usage](docs/security-scanner-all/README.md) |
 
-All artifacts are published to Maven Central under `io.github.makan1869` and require detekt
+All artifacts are on Maven Central under `io.github.makan1869`. They need detekt
 `2.0.0-alpha.8`.
 
 ## Documentation
 
-- [Overview](docs/README.md): choosing a module, how the rules work, suppressing findings,
-  limitations
+- [Overview](docs/README.md): how to choose a module, how the rules work, how to suppress
+  findings, and the limits
 - Usage per module: [core](docs/security-scanner-core/README.md),
   [spring](docs/security-scanner-spring/README.md),
   [quarkus](docs/security-scanner-quarkus/README.md), [all](docs/security-scanner-all/README.md)
 - Rules per module: [core](docs/security-scanner-core/rules.md),
   [spring](docs/security-scanner-spring/rules.md),
   [quarkus](docs/security-scanner-quarkus/rules.md)
-- [Contributing](CONTRIBUTING.md): building, adding a rule, project structure
-- [Releasing](RELEASING.md): publishing to Maven Central
+- [Contributing](CONTRIBUTING.md): how to build the project, add a rule, and the project structure
+- [Releasing](RELEASING.md): how to publish to Maven Central
 
 ## Acknowledgements
 
-Inspired by [kotlin-security-scanner](https://github.com/JasminGuberinic/kotlin-security-scanner);
-written from scratch for detekt 2.
+This project is based on an idea from
+[kotlin-security-scanner](https://github.com/JasminGuberinic/kotlin-security-scanner). The code is
+new and is for detekt 2.
 
 ## License
 

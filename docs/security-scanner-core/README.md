@@ -1,15 +1,15 @@
 # security-scanner-core
 
-OWASP Top 10 checks for plain Kotlin / JVM code. The rules know the JDK and widely used libraries,
-but no application framework:
+OWASP Top 10 checks for plain Kotlin or JVM code. The rules know the JDK and common libraries.
+They do not know application frameworks:
 
 - JDK cryptography and TLS: `MessageDigest`, `Cipher`, `SecretKeySpec`, `SecureRandom`, trust
-  managers and hostname verifiers (also Apache HttpClient, OkHttp and Netty helpers).
-- JDBC, JPA / Hibernate and jOOQ queries; OS commands; JNDI LDAP; XML parsers (XXE).
+  managers and hostname verifiers (and the helpers of Apache HttpClient, OkHttp and Netty).
+- JDBC, JPA and Hibernate queries, and jOOQ queries; OS commands; JNDI LDAP; XML parsers (XXE).
 - Deserialization: `ObjectInputStream`, `XMLDecoder`, XStream, Jackson default typing, snakeyaml,
   Kryo.
 - JWT libraries: jjwt, auth0 java-jwt, Nimbus JOSE.
-- Logging of sensitive data, and security exceptions that are swallowed.
+- Logs of sensitive data, and security exceptions that the code ignores.
 - Gradle Kotlin DSL build scripts: insecure repositories and dynamic dependency versions.
 
 **Rules:** [rules.md](rules.md) &middot; rule set id: `security-scanner-core`
@@ -27,13 +27,13 @@ dependencies {
 }
 ```
 
-Using Spring or Quarkus? Add [`security-scanner-spring`](../security-scanner-spring/README.md) or
-[`security-scanner-quarkus`](../security-scanner-quarkus/README.md) instead; both include this
-module.
+If you use Spring or Quarkus, add [`security-scanner-spring`](../security-scanner-spring/README.md)
+or [`security-scanner-quarkus`](../security-scanner-quarkus/README.md) and not this module. Both
+include this module.
 
 ## Configuration
 
-Every rule is active by default. Change only what you need in your `detekt.yml`:
+Every rule is active by default. In your `detekt.yml`, change only what you need:
 
 ```yaml
 security-scanner-core:
@@ -56,7 +56,7 @@ All options and their defaults are listed per rule in [rules.md](rules.md).
 ## Scanning build scripts
 
 `InsecureDependencyRepository` and `DynamicDependencyVersion` analyse Gradle Kotlin DSL build
-scripts. detekt only looks at `src/` by default, so add the scripts to its sources:
+scripts. By default, detekt examines only `src/`. Add the scripts to its sources:
 
 ```kotlin
 detekt {
@@ -64,13 +64,14 @@ detekt {
 }
 ```
 
-In a multi-project build, add each project's `build.gradle.kts` the same way.
+In a build with more than one project, add the `build.gradle.kts` of each project in the same way.
 
 ## Notes
 
-- `HardcodedSecret` only reports literal values assigned to names that look like secrets; it never
-  prints the value. Placeholders such as `"${DB_PASSWORD}"` and blank strings are ignored.
-- `SensitiveDataLogged` ignores values that are visibly masked (`mask(...)`, `redact(...)`,
-  `hash(...)`) and only reads like `password.length`.
-- `FailOpenSecurityCheck` treats a `catch` as fail-closed when it throws, returns something other
-  than `true`, or sets an error status; configure the exception types with `exceptionTypes`.
+- `HardcodedSecret` reports only literal values that the code assigns to names that look like
+  secrets. It does not show the value. It ignores placeholders such as `"${DB_PASSWORD}"` and
+  blank strings.
+- `SensitiveDataLogged` ignores values that code masks in a visible way (`mask(...)`,
+  `redact(...)`, `hash(...)`). It also ignores reads such as `password.length`.
+- `FailOpenSecurityCheck` treats a `catch` as fail-closed when it throws, returns a value other
+  than `true`, or sets an error status. To set the exception types, use `exceptionTypes`.

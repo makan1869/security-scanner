@@ -1,6 +1,6 @@
 # security-scanner-all
 
-A single coordinate that brings in every security-scanner rule set:
+One coordinate that gives you all security-scanner rule sets:
 
 | Rule set | Usage | Rules |
 | --- | --- | --- |
@@ -8,9 +8,9 @@ A single coordinate that brings in every security-scanner rule set:
 | `security-scanner-spring` | [usage](../security-scanner-spring/README.md) | [rules](../security-scanner-spring/rules.md) |
 | `security-scanner-quarkus` | [usage](../security-scanner-quarkus/README.md) | [rules](../security-scanner-quarkus/rules.md) |
 
-It contains no code of its own. Use it for codebases that mix frameworks, or when you simply want
-every rule; otherwise prefer the module for your framework, which keeps unrelated rules out of your
-reports.
+It has no code of its own. Use it for codebases that use more than one framework, or when you want
+all rules. In other cases, use the module for your framework. Then your reports do not show
+unrelated rules.
 
 ## Installation
 
@@ -27,8 +27,8 @@ dependencies {
 
 ## Configuration
 
-Each rule set keeps its own section in your `detekt.yml`. Rules with the same name in several rule
-sets (e.g. `SqlInjection`) are configured separately:
+Each rule set has its own section in your `detekt.yml`. Rules that have the same name in more than
+one rule set (for example `SqlInjection`) have separate configuration:
 
 ```yaml
 security-scanner-core:
@@ -42,7 +42,7 @@ security-scanner-quarkus:
     clientNames: '(?i).*(pool|client|connection|conn)'
 ```
 
-Turn a whole rule set off with `active: false` at the rule set level:
+To turn off a complete rule set, set `active: false` at the rule set level:
 
 ```yaml
 security-scanner-quarkus:

@@ -1,24 +1,24 @@
 # Contributing
 
-Thanks for helping improve security-scanner! Bug reports, false-positive reports, new rules and
-documentation fixes are all welcome.
+Thank you for your help with security-scanner. We accept bug reports, false-positive reports, new
+rules and documentation fixes.
 
 ## Reporting issues
 
-Open an [issue](https://github.com/makan1869/security-scanner/issues) with:
+Open an [issue](https://github.com/makan1869/security-scanner/issues). Include this information:
 
-- the rule name and module (e.g. `security-scanner-spring:SqlInjection`),
-- a minimal Kotlin snippet that is reported but shouldn't be (false positive), or isn't reported
-  but should be (false negative),
-- the security-scanner and detekt versions.
+- The rule name and module (for example `security-scanner-spring:SqlInjection`).
+- A short Kotlin snippet that the rule reports but must not report (false positive). Or a snippet
+  that the rule does not report but must report (false negative).
+- The security-scanner version and the detekt version.
 
-Please report vulnerabilities in security-scanner itself privately through
-[GitHub security advisories](https://github.com/makan1869/security-scanner/security/advisories/new),
-not in a public issue.
+To report a vulnerability in security-scanner itself, use
+[GitHub security advisories](https://github.com/makan1869/security-scanner/security/advisories/new).
+Do not use a public issue.
 
 ## Development setup
 
-You need a JDK 17 or newer; Gradle comes with the wrapper.
+You need JDK 17 or later. The Gradle wrapper is in the repository.
 
 ```shell
 git clone https://github.com/makan1869/security-scanner.git
@@ -29,12 +29,12 @@ cd security-scanner
 | Command | What it does |
 | --- | --- |
 | `./gradlew ktfmtFormat` | Formats all Kotlin code with [ktfmt](https://github.com/facebook/ktfmt) |
-| `./gradlew check` | ktfmt check, detekt on the project's own code, tests, and the rule docs check, for every module |
-| `./gradlew generateRuleDocs` | Regenerates `docs/<module>/rules.md` from the rule sources |
-| `./gradlew :security-scanner-spring:test` | Runs one module's tests |
-| `./gradlew publishToMavenLocal` | Publishes all modules to `~/.m2` to try them in another project |
+| `./gradlew check` | Does the ktfmt check, runs detekt on the code of the project, runs the tests, and checks the rule docs, for every module |
+| `./gradlew generateRuleDocs` | Makes `docs/<module>/rules.md` again from the rule sources |
+| `./gradlew :security-scanner-spring:test` | Runs the tests of one module |
+| `./gradlew publishToMavenLocal` | Publishes all modules to `~/.m2`, so that you can test them in another project |
 
-To try a local build in another project, publish to Maven Local and use the `-SNAPSHOT` version:
+To test a local build in another project, publish to Maven Local. Then use the `-SNAPSHOT` version:
 
 ```kotlin
 repositories { mavenLocal() }
@@ -54,35 +54,36 @@ config/detekt/detekt.yml    detekt configuration for the project's own code
 docs/                       user documentation, one folder per module
 ```
 
-**Module dependencies.** Every rule module depends on `security-scanner-core` and on nothing else;
-core depends on no module; only `security-scanner-all` depends on everything. This matters for
-users: detekt loads every rule set it finds on the plugin classpath, so a dependency between two
-rule modules would load one framework's rules for users of the other. The `ModuleDependency` rule
-in `architecture-rules` enforces this on both the build scripts and the imports, and fails
-`./gradlew check` on a violation.
+**Module dependencies.** Every rule module depends on `security-scanner-core` and on no other
+module. Core depends on no module. Only `security-scanner-all` depends on all modules. This is
+important for users. detekt loads every rule set on the plugin classpath. A dependency between two
+rule modules would load the rules of one framework for the users of the other framework. The
+`ModuleDependency` rule in `architecture-rules` enforces this in the build scripts and in the
+imports. If a module breaks the rule, `./gradlew check` fails.
 
-**Shared code** lives in core: `SecurityRule` (the base class of every rule), `OwaspCategory`, and
-PSI helpers in `nl.makan1869.securityscanner.psi`. The helpers are public so the other modules can
-use them, but they are marked `@InternalSecurityScannerApi` and are not a stable API. Helpers used
-by a single module stay `internal` in that module (e.g. `SpringRequestHandlers.kt`,
-`QuarkusResources.kt`).
+**Shared code** is in core. It contains `SecurityRule` (the base class of every rule),
+`OwaspCategory`, and the PSI helpers in `nl.makan1869.securityscanner.psi`. The helpers are public,
+so the other modules can use them. They have the `@InternalSecurityScannerApi` mark and are not a
+stable API. A helper that only one module uses stays `internal` in that module (for example
+`SpringRequestHandlers.kt` and `QuarkusResources.kt`).
 
-**Packages:** rules live in `nl.makan1869.securityscanner.<module>.<category>`, where the category
-is one of `accesscontrol` (A01), `misconfiguration` (A02), `supplychain` (A03), `cryptography`
+**Packages:** the rules are in `nl.makan1869.securityscanner.<module>.<category>`. The category is
+one of `accesscontrol` (A01), `misconfiguration` (A02), `supplychain` (A03), `cryptography`
 (A04), `injection` (A05), `design` (A06), `authentication` (A07), `integrity` (A08), `logging`
 (A09) and `exceptions` (A10).
 
 ## Adding a rule
 
-1. **Pick the module.** If the rule only needs JDK or general library APIs, it belongs in core. If
-   it needs framework knowledge (annotations, framework classes), it belongs in that framework's
-   module. Core must not report framework APIs; when a method name exists in a framework and in a
-   plain library and can't be told apart without types, the check goes to core.
+1. **Pick the module.** If the rule needs only JDK APIs or general library APIs, put it in core.
+   If the rule needs knowledge of a framework (annotations, framework classes), put it in the
+   module of that framework. Core must not report framework APIs. A method name can exist in a
+   framework and in a plain library. If you cannot find the difference without types, put the
+   check in core.
 2. **Write the rule** in `src/main/kotlin/nl/makan1869/securityscanner/<module>/<category>/`:
 
    ```kotlin
    /**
-    * One paragraph on what is reported and why it is a risk, and what to do instead.
+    * One paragraph that says what the rule reports, why it is a risk, and what to do instead.
     *
     * Noncompliant:
     * ```kotlin
@@ -106,43 +107,45 @@ is one of `accesscontrol` (A01), `misconfiguration` (A02), `supplychain` (A03), 
    }
    ```
 
-   - The class name is the rule name. A rule that covers the same kind of issue as a rule in
-     another module uses the same name (e.g. `SqlInjection`), and the two must check disjoint APIs
-     so that no code is reported twice.
-   - Messages say what is wrong and how to fix it. Never include secret values in messages.
-   - Rules are PSI-only (no type resolution): match on simple names, support the idioms people
-     actually write (chained, lambda and DSL styles), and prefer precision over recall.
-   - Options use `@Configuration("...") private val x: T by config(default)`.
-   - Avoid `/**` or `/*` inside KDoc examples; Kotlin nests comments, which breaks parsing.
-3. **Register it** in the module's `SecurityScanner<Module>Provider` (in its OWASP category
-   section) and add it to the module's `src/main/resources/config/config.yml` with `active: true`
-   and its options. `SecurityScanner<Module>ProviderTest` fails if the two disagree.
-4. **Test it** in `src/test/kotlin/.../<category>/<Rule>Test.kt` with `rule.lint(code, compile =
-   false)` (frameworks aren't on the test classpath). Cover every reported pattern and add negative
-   tests for code that must not be reported, including the code that the same-named rule in another
-   module reports.
-5. **Regenerate the docs** with `./gradlew generateRuleDocs`; the rule's KDoc, examples and options
-   become its section in `docs/<module>/rules.md`. Update the module's `docs/<module>/README.md` if
-   the rule needs usage notes.
+   - The class name is the rule name. If a rule in another module covers the same kind of issue,
+     use the same name (for example `SqlInjection`). The two rules must check different APIs, so
+     that the rules do not report the same code two times.
+   - Each message says what is wrong and how to fix it. Do not put secret values in messages.
+   - Rules use PSI only (no type resolution). Match on simple names. Support the styles that
+     developers write (chained, lambda and DSL styles). Choose precision before recall.
+   - Write options as `@Configuration("...") private val x: T by config(default)`.
+   - Do not use `/**` or `/*` in KDoc examples. Kotlin nests comments, and this breaks parsing.
+3. **Register the rule** in the `SecurityScanner<Module>Provider` of the module, in its OWASP
+   category section. Add the rule to `src/main/resources/config/config.yml` of the module with
+   `active: true` and its options. If the two files do not agree, `SecurityScanner<Module>ProviderTest`
+   fails.
+4. **Test the rule** in `src/test/kotlin/.../<category>/<Rule>Test.kt` with `rule.lint(code,
+   compile = false)`. The frameworks are not on the test classpath. Test every reported pattern.
+   Add negative tests for code that the rule must not report. This includes the code that the
+   rule with the same name in another module reports.
+5. **Make the docs again** with `./gradlew generateRuleDocs`. The KDoc, the examples and the
+   options of the rule become its section in `docs/<module>/rules.md`. If the rule needs usage
+   notes, update `docs/<module>/README.md`.
 6. Run `./gradlew ktfmtFormat check`.
 
 ## Code style and quality gates
 
-- **Formatting** is owned by ktfmt; run `./gradlew ktfmtFormat` before committing. CI runs
+- **Formatting:** ktfmt controls the format. Run `./gradlew ktfmtFormat` before you commit. CI runs
   `ktfmtCheck`.
-- **detekt** runs on the project's own code with every built-in rule set active (`allRules = true`,
-  plus the `ruleauthors` and `libraries` rule sets). Fix findings in the code; deviations from the
-  defaults are listed in `config/detekt/detekt.yml`, each with a reason, and need one too.
-- **Docs** in `docs/<module>/rules.md` are generated; `./gradlew check` fails when they are out of
-  date. Edit the rule's KDoc instead.
+- **detekt:** detekt runs on the code of the project with every built-in rule set active
+  (`allRules = true`, and the `ruleauthors` and `libraries` rule sets). Fix the findings in the
+  code. `config/detekt/detekt.yml` lists each change from the defaults with a reason. A new change
+  also needs a reason.
+- **Docs:** `docs/<module>/rules.md` is a generated file. If it is not current, `./gradlew check`
+  fails. Edit the KDoc of the rule and do not edit the file.
 
 ## Pull requests
 
 1. Fork the repository and create a branch from `main`.
-2. Keep each pull request focused on one change, with tests.
-3. Make sure `./gradlew check` passes; CI runs the same command.
-4. Describe what the change detects (or stops detecting) and why, ideally with the snippet from
+2. Make each pull request for one change, with tests.
+3. Make sure that `./gradlew check` passes. CI runs the same command.
+4. Describe what the change starts or stops to detect, and why. If possible, add the snippet from
    the issue.
 
-By contributing, you agree that your contributions are licensed under the
-[Apache License 2.0](LICENSE).
+When you contribute, you agree that the [Apache License 2.0](LICENSE) is the license of your
+contributions.

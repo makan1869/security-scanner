@@ -1,0 +1,71 @@
+package nl.makan1869.securityscanner.spring
+
+import dev.detekt.api.RuleSet
+import dev.detekt.api.RuleSetId
+import dev.detekt.api.RuleSetProvider
+import nl.makan1869.securityscanner.spring.accesscontrol.CorsAllowsAnyOrigin
+import nl.makan1869.securityscanner.spring.accesscontrol.CsrfProtectionDisabled
+import nl.makan1869.securityscanner.spring.accesscontrol.OpenRedirect
+import nl.makan1869.securityscanner.spring.accesscontrol.PathTraversal
+import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnAnyRequest
+import nl.makan1869.securityscanner.spring.authentication.HardcodedInMemoryUser
+import nl.makan1869.securityscanner.spring.authentication.HardcodedRememberMeKey
+import nl.makan1869.securityscanner.spring.authentication.SessionFixationProtectionDisabled
+import nl.makan1869.securityscanner.spring.cryptography.WeakPasswordEncoder
+import nl.makan1869.securityscanner.spring.design.MissingRequestBodyValidation
+import nl.makan1869.securityscanner.spring.exceptions.ExceptionDetailsExposed
+import nl.makan1869.securityscanner.spring.injection.ReflectedXss
+import nl.makan1869.securityscanner.spring.injection.SpelInjection
+import nl.makan1869.securityscanner.spring.logging.LogInjection
+import nl.makan1869.securityscanner.spring.misconfiguration.ActuatorEndpointsPubliclyExposed
+import nl.makan1869.securityscanner.spring.misconfiguration.SecurityHeadersDisabled
+import nl.makan1869.securityscanner.spring.misconfiguration.SpringSecurityDebugEnabled
+import nl.makan1869.securityscanner.spring.misconfiguration.WebSecurityIgnoring
+
+/**
+ * Detekt rule set with OWASP Top 10 checks for Spring Framework, Spring Boot and Spring Security
+ * code.
+ */
+class SecurityScannerSpringProvider : RuleSetProvider {
+
+  override val ruleSetId: RuleSetId = RuleSetId(RULE_SET_ID)
+
+  override fun instance(): RuleSet =
+      RuleSet(
+          ruleSetId,
+          listOf(
+              // A01 Broken Access Control
+              ::CorsAllowsAnyOrigin,
+              ::CsrfProtectionDisabled,
+              ::OpenRedirect,
+              ::PathTraversal,
+              ::PermitAllOnAnyRequest,
+              // A02 Security Misconfiguration
+              ::ActuatorEndpointsPubliclyExposed,
+              ::SecurityHeadersDisabled,
+              ::SpringSecurityDebugEnabled,
+              ::WebSecurityIgnoring,
+              // A04 Cryptographic Failures
+              ::WeakPasswordEncoder,
+              // A05 Injection
+              ::ReflectedXss,
+              ::SpelInjection,
+              // A06 Insecure Design
+              ::MissingRequestBodyValidation,
+              // A07 Authentication Failures
+              ::HardcodedInMemoryUser,
+              ::HardcodedRememberMeKey,
+              ::SessionFixationProtectionDisabled,
+              // A09 Security Logging and Alerting Failures
+              ::LogInjection,
+              // A10 Mishandling of Exceptional Conditions
+              ::ExceptionDetailsExposed,
+          ),
+      )
+
+  /** Constants of this rule set. */
+  companion object {
+    /** The id under which this rule set is configured in `detekt.yml`. */
+    const val RULE_SET_ID: String = "security-scanner-spring"
+  }
+}

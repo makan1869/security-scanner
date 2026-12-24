@@ -1,0 +1,82 @@
+security-scanner-spring:
+  active: true
+  # A01 Broken Access Control
+  CorsAllowsAnyOrigin:
+    active: true
+  CsrfProtectionDisabled:
+    active: true
+  OpenRedirect:
+    active: true
+  PathTraversal:
+    active: true
+  PermitAllOnAnyRequest:
+    active: true
+  # A02 Security Misconfiguration
+  ActuatorEndpointsPubliclyExposed:
+    active: true
+  SecurityHeadersDisabled:
+    active: true
+  SpringSecurityDebugEnabled:
+    active: true
+  WebSecurityIgnoring:
+    active: true
+  # A04 Cryptographic Failures
+  WeakPasswordEncoder:
+    active: true
+    minimumBcryptStrength: 10
+  # A05 Injection
+  ReflectedXss:
+    active: true
+  SpelInjection:
+    active: true
+  # A06 Insecure Design
+  MissingRequestBodyValidation:
+    active: true
+    ignoredTypes:
+      - 'String'
+      - 'CharSequence'
+      - 'Char'
+      - 'Boolean'
+      - 'Byte'
+      - 'Short'
+      - 'Int'
+      - 'Long'
+      - 'Float'
+      - 'Double'
+      - 'Number'
+      - 'Any'
+      - 'ByteArray'
+      - 'Array'
+      - 'Map'
+      - 'MutableMap'
+      - 'HashMap'
+      - 'LinkedHashMap'
+      - 'List'
+      - 'MutableList'
+      - 'ArrayList'
+      - 'Set'
+      - 'MutableSet'
+      - 'Collection'
+      - 'JsonNode'
+      - 'ObjectNode'
+      - 'ArrayNode'
+      - 'Resource'
+      - 'InputStream'
+      - 'MultipartFile'
+      - 'MultiValueMap'
+  # A07 Authentication Failures
+  HardcodedInMemoryUser:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**']
+  HardcodedRememberMeKey:
+    active: true
+  SessionFixationProtectionDisabled:
+    active: true
+  # A09 Security Logging and Alerting Failures
+  LogInjection:
+    active: true
+    loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'
+  # A10 Mishandling of Exceptional Conditions
+  ExceptionDetailsExposed:
+    active: true
+    loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'

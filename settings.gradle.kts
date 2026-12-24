@@ -1,4 +1,5 @@
 pluginManagement {
+  includeBuild("build-logic")
   repositories {
     gradlePluginPortal()
     mavenCentral()
@@ -11,3 +12,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "security-scanner"
+
+include("security-scanner-core", "security-scanner-spring", "security-scanner-all")

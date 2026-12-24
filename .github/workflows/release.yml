@@ -26,6 +26,6 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
       - name: Create GitHub release
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes build/libs/*.jar
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes security-scanner-*/build/libs/*.jar
         env:
           GH_TOKEN: ${{ github.token }}

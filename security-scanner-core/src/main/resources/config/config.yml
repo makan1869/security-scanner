@@ -1,0 +1,111 @@
+security-scanner-core:
+  active: true
+  # A02 Security Misconfiguration
+  InsecureCookie:
+    active: true
+  # A03 Software Supply Chain Failures
+  DynamicDependencyVersion:
+    active: true
+    configurations:
+      - 'implementation'
+      - 'api'
+      - 'compileOnly'
+      - 'runtimeOnly'
+      - 'testImplementation'
+      - 'testRuntimeOnly'
+      - 'annotationProcessor'
+      - 'kapt'
+      - 'ksp'
+      - 'classpath'
+      - 'developmentOnly'
+  InsecureDependencyRepository:
+    active: true
+  # A04 Cryptographic Failures
+  HardcodedSecret:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**', '**/*Test.kt', '**/*Tests.kt']
+    secretNamePattern: '(?i).*(password|passwd|pwd|secret|apikey|api_key|accesskey|access_key|privatekey|private_key|token|credential|signingkey|jwtkey).*'
+    ignoredNamePattern: '(?i).*(_param|param|_header|header|_field|field|_key_name|keyname|name|claim|attribute|prefix|suffix|url|uri|endpoint|path|label|message|regex|pattern|type|encoder|expiration|expiry)$'
+  InsecureRandomForSecurity:
+    active: true
+    securitySensitiveNamePattern: '(?i).*(token|password|secret|nonce|salt|otp|key|session|csrf|resetcode|verificationcode).*'
+  TrustAllCertificates:
+    active: true
+  WeakCipher:
+    active: true
+  WeakHashAlgorithm:
+    active: true
+  # A05 Injection
+  CommandInjection:
+    active: true
+  LdapInjection:
+    active: true
+    sinkMethods:
+      - 'search'
+      - 'searchForObject'
+      - 'searchForContext'
+      - 'authenticate'
+      - 'find'
+      - 'findOne'
+      - 'filter'
+    encoders:
+      - 'filterEncode'
+      - 'encodeForLDAP'
+  SqlInjection:
+    active: true
+    sinkMethods:
+      - 'query'
+      - 'queryForObject'
+      - 'queryForList'
+      - 'queryForMap'
+      - 'queryForRowSet'
+      - 'queryForStream'
+      - 'update'
+      - 'batchUpdate'
+      - 'execute'
+      - 'sql'
+      - 'createQuery'
+      - 'createNativeQuery'
+      - 'createSQLQuery'
+      - 'createMutationQuery'
+      - 'createSelectionQuery'
+      - 'prepareStatement'
+      - 'prepareCall'
+      - 'executeQuery'
+      - 'executeUpdate'
+      - 'addBatch'
+      - 'fetch'
+      - 'resultQuery'
+  XxeVulnerableXmlParser:
+    active: true
+  # A07 Authentication Failures
+  JwtSignatureNotVerified:
+    active: true
+  # A08 Software or Data Integrity Failures
+  UnsafeDeserialization:
+    active: true
+  # A09 Security Logging and Alerting Failures
+  SensitiveDataLogged:
+    active: true
+    loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'
+    sensitiveNames: '(?i).*(password|passwd|pwd|secret|token|apikey|api_key|credential|authorization|creditcard|cardnumber|cvv|ssn|privatekey).*'
+  # A10 Mishandling of Exceptional Conditions
+  FailOpenSecurityCheck:
+    active: true
+    exceptionTypes:
+      - 'AuthenticationException'
+      - 'AccessDeniedException'
+      - 'BadCredentialsException'
+      - 'SecurityException'
+      - 'GeneralSecurityException'
+      - 'JwtException'
+      - 'JWTVerificationException'
+      - 'SignatureException'
+      - 'ExpiredJwtException'
+      - 'MalformedJwtException'
+      - 'InvalidBearerTokenException'
+      - 'CertificateException'
+      - 'SSLException'
+      - 'JOSEException'
+      - 'BadJOSEException'
+    loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'

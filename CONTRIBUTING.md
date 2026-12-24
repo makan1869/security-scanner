@@ -38,7 +38,7 @@ To test a local build in another project, publish to Maven Local. Then use the `
 
 ```kotlin
 repositories { mavenLocal() }
-dependencies { detektPlugins("io.github.makan1869:security-scanner-spring:0.0.2-SNAPSHOT") }
+dependencies { detektPlugins("io.github.makan1869:security-scanner-spring:0.0.3-SNAPSHOT") }
 ```
 
 ## Dependency verification

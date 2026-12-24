@@ -24,12 +24,14 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
  * Reports request handlers, Spring Shell commands (`@ShellMethod` or `@Command`), Spring for
- * GraphQL handlers and STOMP message handlers (`@MessageMapping`) that interpolate or concatenate
- * user input directly into a log message (log injection / log forging). An attacker can add CR/LF
- * characters to forge log lines. Pass the value as a parameter of a structured logging call, or
- * sanitize it first. Parameterized placeholders (`{}`) are not reported, to keep the noise low.
- * Values passed through a function whose name contains `sanitize`, `escape`, `encode` or `replace`
- * are not reported.
+ * GraphQL handlers and STOMP message handlers (`@MessageMapping`). The rule reports them when they
+ * interpolate or concatenate user input directly into a log message (log injection / log forging).
+ * An attacker can add CR/LF characters to forge log lines. Pass the value as a parameter of a
+ * structured logging call. Alternatively, sanitize it first.
+ *
+ * The rule does not report parameterized placeholders (`{}`), to keep the noise low. The rule does
+ * not report values that pass through a function whose name contains `sanitize`, `escape`, `encode`
+ * or `replace`.
  *
  * Noncompliant:
  * ```kotlin
@@ -58,7 +60,7 @@ class LogInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A09,
-        "User input should not be interpolated into log messages.",
+        "Do not put user input into log messages.",
     ) {
 
   @Configuration("regular expression matching the names of logger variables")
@@ -74,8 +76,8 @@ class LogInjection(config: Config) :
     if (message != null) {
       report(
           expression,
-          "User input is interpolated into a log message, which allows log forging; " +
-              "use a {} placeholder argument or sanitize the value first.",
+          "The code interpolates user input into a log message. This allows log forging. " +
+              "Use a {} placeholder argument. Alternatively, sanitize the value first.",
       )
     }
   }

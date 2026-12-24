@@ -29,10 +29,10 @@ private val GUARD_STRING_METHODS = setOf("startsWith", "endsWith")
 private val GUARD_HOST_MEMBERS = setOf("host", "authority")
 
 /**
- * The expression that holds the target URL when this call is a request sink of the JDK
- * (`HttpRequest.newBuilder(url)`, `.uri(url)`, `URL(url).openConnection()`), OkHttp
- * (`Request.Builder().url(url)`) or Apache HttpClient (`HttpGet(url)`). Returns `null` for all
- * other calls.
+ * The expression that holds the target URL when this call is a request sink. The request sinks are
+ * the JDK (`HttpRequest.newBuilder(url)`, `.uri(url)`, `URL(url).openConnection()`), OkHttp
+ * (`Request.Builder().url(url)`) and Apache HttpClient (`HttpGet(url)`). Gives `null` for all other
+ * calls.
  */
 @InternalSecurityScannerApi
 fun KtCallExpression.genericSsrfTarget(): KtExpression? =
@@ -77,9 +77,11 @@ private fun KtCallExpression.urlConstructorArgument(): KtExpression? {
  * `true` if [target], the URL of an outgoing request, lets user input choose the host. [isTainted]
  * tells whether an element references user input.
  *
- * Returns `false` when the host is fixed: a literal that starts with `scheme://host/` or with `/`,
- * a URI builder that starts from a user-free base, a call to a validation function, or a URI
- * template whose user input only fills template variables (this is another argument).
+ * Gives `false` when the host is fixed. The host is fixed in these cases:
+ * - A literal that starts with `scheme://host/` or with `/`.
+ * - A URI builder that starts from a base without user input.
+ * - A call to a validation function.
+ * - A URI template where user input only fills template variables (this is another argument).
  */
 @InternalSecurityScannerApi
 fun KtExpression.isHostControlledByUser(isTainted: (PsiElement) -> Boolean): Boolean {
@@ -160,10 +162,14 @@ private fun KtExpression.isSafeUriBuilderChain(isTainted: (PsiElement) -> Boolea
 }
 
 /**
- * `true` if the function checks the user-controlled URL against an allow-list: an `in` or
- * `contains` test, a `startsWith` or `endsWith` test, a comparison of the `host`, or a call to a
- * function whose name says it validates. [isTainted] tells whether an element references user
- * input.
+ * `true` if the function checks the URL that the user controls against an allow-list. The check is
+ * one of these:
+ * - An `in` or `contains` test.
+ * - A `startsWith` or `endsWith` test.
+ * - A comparison of the `host`.
+ * - A call to a function whose name says that it validates.
+ *
+ * [isTainted] tells whether an element references user input.
  */
 @InternalSecurityScannerApi
 fun KtNamedFunction.hasUrlAllowListCheck(isTainted: (PsiElement) -> Boolean): Boolean {

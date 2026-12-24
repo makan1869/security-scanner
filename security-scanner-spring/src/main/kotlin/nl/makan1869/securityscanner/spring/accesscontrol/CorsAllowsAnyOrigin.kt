@@ -29,16 +29,17 @@ private val CROSS_ORIGIN_ORIGIN_ARGUMENTS = listOf("origins", "value", "originPa
 private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
 
 /**
- * Reports CORS configuration that trusts too many origins. Any website could then call the API from
+ * Reports CORS configuration that trusts too many origins. Then any website can call the API from
  * the browser of a visitor. With credentials, it can read authenticated responses. List the trusted
  * origins explicitly. See the OWASP HTML5 Security Cheat Sheet.
  *
- * The rule reports these origins: the wildcard `*`, the literal `"null"`, `http://` origins (except
- * localhost and 127.0.0.1) and an origin that the code reads from the `Origin` request header (a
- * reflected origin). It checks `@CrossOrigin`, the CORS registry, `CorsConfiguration`, and the
- * WebSocket and STOMP registrations (`addHandler(..)` and `addEndpoint(..)` with
- * `setAllowedOrigins` or `setAllowedOriginPatterns`). Spring WebSocket only allows the same origin
- * by default, so only an explicit wildcard is reported there. Literal `https://` origins are fine.
+ * The rule reports these origins: the wildcard `*`, the literal `"null"` and `http://` origins
+ * (except localhost and 127.0.0.1). It also reports an origin that the code reads from the `Origin`
+ * request header (a reflected origin). It checks `@CrossOrigin`, the CORS registry,
+ * `CorsConfiguration`, and the WebSocket and STOMP registrations (`addHandler(..)` and
+ * `addEndpoint(..)` with `setAllowedOrigins` or `setAllowedOriginPatterns`). Spring WebSocket only
+ * allows the same origin by default, so the rule reports only an explicit wildcard there. Literal
+ * `https://` origins are safe.
  *
  * Noncompliant:
  * ```kotlin
@@ -65,7 +66,7 @@ private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
  * ```
  */
 class CorsAllowsAnyOrigin(config: Config) :
-    SecurityRule(config, OwaspCategory.A01, "CORS should not allow any origin.") {
+    SecurityRule(config, OwaspCategory.A01, "Do not let CORS allow any origin.") {
 
   override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
     super.visitAnnotationEntry(annotationEntry)

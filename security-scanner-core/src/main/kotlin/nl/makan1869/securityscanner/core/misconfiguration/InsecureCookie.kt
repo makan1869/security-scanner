@@ -24,12 +24,12 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.isAncestor
 
 /**
- * Reports servlet `Cookie`s (`jakarta.servlet.http` or `javax.servlet.http`) explicitly created
- * without the `Secure` or `HttpOnly` attribute: `isSecure = false`, `secure = false`,
- * `setSecure(false)`, `isHttpOnly = false`, `httpOnly = false` and `setHttpOnly(false)`. `HttpOnly`
- * protects against theft by script, `Secure` keeps the cookie off plain HTTP. Spring's
- * `ResponseCookie` builder and Spring Session are covered by the `InsecureCookie` rule of the
- * Spring rule set.
+ * Reports servlet `Cookie`s (`jakarta.servlet.http` or `javax.servlet.http`) that the code
+ * explicitly creates without the `Secure` or `HttpOnly` attribute. The rule reports `isSecure =
+ * false`, `secure = false`, `setSecure(false)`, `isHttpOnly = false`, `httpOnly = false` and
+ * `setHttpOnly(false)`. `HttpOnly` protects against theft by script. `Secure` keeps the cookie off
+ * plain HTTP. The `InsecureCookie` rule of the Spring rule set covers the `ResponseCookie` builder
+ * of Spring and Spring Session.
  *
  * Noncompliant:
  * ```kotlin
@@ -49,7 +49,7 @@ class InsecureCookie(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "Cookies should be created with the Secure and HttpOnly attributes.",
+        "Create cookies with the Secure and HttpOnly attributes.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -119,7 +119,7 @@ class InsecureCookie(config: Config) :
     if (missing.isNotEmpty()) {
       report(
           call,
-          "This session-like cookie is added without " +
+          "The code adds this session-like cookie without " +
               missing.joinToString(" and ") +
               ". Set these attributes to true.",
       )
@@ -129,7 +129,7 @@ class InsecureCookie(config: Config) :
   private fun message(attribute: String) =
       "Cookie without the $attribute attribute. Set $attribute to true."
 
-  /** An assignment or setter call for a cookie attribute; [target] is `null` when unqualified. */
+  /** An assignment or setter call for a cookie attribute. [target] is `null` when unqualified. */
   private class Setting(val target: String?, val element: KtElement, val value: KtExpression)
 
   private fun attributeSettings(scope: KtElement, attribute: String): List<Setting> {

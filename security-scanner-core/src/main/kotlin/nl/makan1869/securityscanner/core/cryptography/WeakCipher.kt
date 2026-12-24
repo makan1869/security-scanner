@@ -13,11 +13,11 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExpression
 
 /**
- * Reports weak ciphers and cipher misuse: DES, Triple DES, RC2, RC4 and Blowfish, ECB mode, plain
- * `"AES"` (which defaults to AES/ECB), and static initialization vectors. The rule also reports RSA
- * without OAEP padding: plain `"RSA"` uses PKCS#1 v1.5, and `PKCS1Padding` and `NoPadding` are not
- * safe for encryption. See the OWASP Cryptographic Storage Cheat Sheet. `Signature` algorithms such
- * as `SHA256withRSA` are not reported.
+ * Reports weak ciphers and cipher misuse. The rule reports DES, Triple DES, RC2, RC4 and Blowfish,
+ * ECB mode, plain `"AES"` (which defaults to AES/ECB), and static initialization vectors. The rule
+ * also reports RSA without OAEP padding. Plain `"RSA"` uses PKCS#1 v1.5, and `PKCS1Padding` and
+ * `NoPadding` are not safe for encryption. The rule does not report `Signature` algorithms such as
+ * `SHA256withRSA`. See the OWASP Cryptographic Storage Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -37,7 +37,7 @@ class WeakCipher(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Weak ciphers, ECB mode and static IVs must not be used.",
+        "Do not use weak ciphers, ECB mode or static IVs.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -51,15 +51,15 @@ class WeakCipher(config: Config) :
         call.isStaticCall("Cipher", GET_INSTANCE) ->
             call.firstStringArgument()?.let(::weakTransformation)?.let {
               if (it.startsWith("RSA")) {
-                "Cipher uses $it; use RSA/ECB/OAEPWithSHA-256AndMGF1Padding."
+                "Cipher uses $it. Use RSA/ECB/OAEPWithSHA-256AndMGF1Padding."
               } else {
-                "Cipher uses $it; choose an authenticated mode such as AES/GCM/NoPadding."
+                "Cipher uses $it. Choose an authenticated mode such as AES/GCM/NoPadding."
               }
             }
         call.isStaticCall("KeyGenerator", GET_INSTANCE) ||
             call.isStaticCall("SecretKeyFactory", GET_INSTANCE) ->
             call.firstStringArgument()?.takeIf(::isWeakAlgorithm)?.let {
-              "$it is a weak algorithm; use AES-256 (or PBKDF2/Argon2 for key derivation)."
+              "$it is a weak algorithm. Use AES-256 (or PBKDF2/Argon2 for key derivation)."
             }
         call.calleeName == "IvParameterSpec" -> staticIvProblem(call.argument(0))
         call.calleeName == "GCMParameterSpec" -> staticIvProblem(call.argument(1))
@@ -67,7 +67,7 @@ class WeakCipher(config: Config) :
       }
 
   private fun staticIvProblem(iv: KtExpression?): String? =
-      "The IV is a constant; generate a fresh random IV with SecureRandom per encryption."
+      "The IV is a constant. Generate a fresh random IV with SecureRandom per encryption."
           .takeIf { iv != null && isStaticIv(iv) }
 
   private fun isStaticIv(iv: KtExpression): Boolean {

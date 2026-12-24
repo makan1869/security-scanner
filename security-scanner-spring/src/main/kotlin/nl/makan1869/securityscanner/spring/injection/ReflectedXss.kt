@@ -24,7 +24,7 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
  * Reports request handlers of `@RestController` classes (or `@ResponseBody` handlers) that return
- * or write an HTML string interpolating a request parameter without escaping it.
+ * or write an HTML string with an unescaped request parameter.
  *
  * Noncompliant:
  * ```kotlin
@@ -42,7 +42,7 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * ```
  */
 class ReflectedXss(config: Config) :
-    SecurityRule(config, OwaspCategory.A05, "Request input should be escaped in HTML output.") {
+    SecurityRule(config, OwaspCategory.A05, "Escape request input in HTML output.") {
 
   override fun visitNamedFunction(function: KtNamedFunction) {
     super.visitNamedFunction(function)
@@ -89,8 +89,8 @@ class ReflectedXss(config: Config) :
 
   private companion object {
     const val MESSAGE =
-        "HTML built from request input without escaping allows reflected XSS; wrap the value " +
-            "in HtmlUtils.htmlEscape() or return plain text / use a template engine."
+        "HTML built from request input without escaping allows reflected XSS. Wrap the value " +
+            "in HtmlUtils.htmlEscape(). Alternatively, return plain text or use a template engine."
     val HTML_TAG = Regex("<[A-Za-z]")
     val ESCAPERS =
         setOf("htmlEscape", "escapeHtml4", "escapeHtml", "forHtml", "forHtmlContent", "escapeXml")

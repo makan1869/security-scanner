@@ -20,10 +20,12 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * SSLv3, TLSv1 and TLSv1.1, and cipher suites with NULL, EXPORT, RC4, DES, 3DES, anonymous key
  * exchange or MD5. The rule checks `SSLContext.getInstance`, `setEnabledProtocols`,
  * `SSLParameters.protocols`, Netty `protocols`, Vert.x secure transport protocols, OkHttp
- * `tlsVersions` and `connectionSpecs(ConnectionSpec.CLEARTEXT)`. It also checks the system
- * properties `jdk.tls.client.protocols`, `jdk.tls.server.protocols` and `https.protocols`.
- * Deny-lists such as `jdk.tls.disabledAlgorithms` are not reported. See the OWASP Transport Layer
- * Security Cheat Sheet. Use TLS 1.2 or TLS 1.3 and modern AEAD cipher suites.
+ * `tlsVersions` and `connectionSpecs(ConnectionSpec.CLEARTEXT)`.
+ *
+ * It also checks the system properties `jdk.tls.client.protocols`, `jdk.tls.server.protocols` and
+ * `https.protocols`. The rule does not report deny-lists such as `jdk.tls.disabledAlgorithms`. See
+ * the OWASP Transport Layer Security Cheat Sheet. Use TLS 1.2 or TLS 1.3. Use modern AEAD cipher
+ * suites.
  *
  * Noncompliant:
  * ```kotlin
@@ -43,7 +45,7 @@ class WeakTlsConfiguration(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Weak TLS protocols and cipher suites must not be used.",
+        "Do not use weak TLS protocols or cipher suites.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -83,7 +85,7 @@ class WeakTlsConfiguration(config: Config) :
           }
       name in CIPHER_CALLS -> cipherProblem(call)
       name == "connectionSpecs" ->
-          "ConnectionSpec.CLEARTEXT allows plain HTTP; use only TLS connection specs."
+          "ConnectionSpec.CLEARTEXT allows plain HTTP. Use only TLS connection specs."
               .takeIf {
                 call.hasCleartextSpec()
               }
@@ -103,7 +105,7 @@ class WeakTlsConfiguration(config: Config) :
     val names =
         call.argumentStrings() +
             call.argumentExpressions.flatMap { it.referencedNames() }.filter { it.isCipherName() }
-    return "This cipher suite is weak; use AEAD suites such as TLS_AES_256_GCM_SHA384."
+    return "This cipher suite is weak. Use AEAD suites such as TLS_AES_256_GCM_SHA384."
         .takeIf { names.any(::isWeakCipher) }
   }
 
@@ -119,7 +121,7 @@ class WeakTlsConfiguration(config: Config) :
       value.uppercase().let { upper -> WEAK_CIPHER_PARTS.any { it in upper } }
 
   private companion object {
-    const val PROTOCOL_MESSAGE = "This TLS protocol is weak; allow only TLSv1.2 and TLSv1.3."
+    const val PROTOCOL_MESSAGE = "This TLS protocol is weak. Allow only TLSv1.2 and TLSv1.3."
 
     val WEAK_PROTOCOLS = setOf("SSL", "SSLV2", "SSLV3", "SSLV2HELLO", "TLSV1", "TLSV1.0", "TLSV1.1")
 

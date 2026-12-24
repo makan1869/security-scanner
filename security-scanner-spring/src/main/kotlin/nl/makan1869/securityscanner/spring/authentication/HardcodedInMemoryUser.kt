@@ -16,10 +16,10 @@ import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
- * Reports users with a password that is hard-coded in the source: Spring Security's `User` builders
- * and constructor, and `inMemoryAuthentication().withUser(...)`. Hard-coded credentials end up in
+ * Reports users with a password that is hardcoded in the source: `User` builders and constructor of
+ * Spring Security, and `inMemoryAuthentication().withUser(...)`. Hardcoded credentials appear in
  * version control and in every deployed artifact. Load users from a database or an identity
- * provider, or read the password from externalized configuration.
+ * provider. Alternatively, read the password from externalized configuration.
  *
  * Noncompliant:
  * ```kotlin
@@ -37,7 +37,7 @@ class HardcodedInMemoryUser(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "Users should not be defined with hard-coded passwords.",
+        "Do not define users with hardcoded passwords.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -51,7 +51,8 @@ class HardcodedInMemoryUser(config: Config) :
     if (hardcoded) {
       report(
           expression,
-          "User is defined with a hard-coded password; read credentials from a user store or " +
+          "The code defines a user with a hardcoded password. " +
+              "Read credentials from a user store or " +
               "externalized configuration.",
       )
     }

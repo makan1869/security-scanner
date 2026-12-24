@@ -14,11 +14,11 @@ import nl.makan1869.securityscanner.psi.receiverName
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports XPath expressions built from dynamic strings. The rule examines the first argument of
- * `evaluate`, `compile`, `selectNodes` and similar methods. It reports only in files that import an
- * XPath library, or when the receiver is an XPath object. An attacker can change the meaning of the
- * query with input such as `' or '1'='1`. Use a variable resolver and `$var` placeholders. See the
- * OWASP XPath Injection Prevention Cheat Sheet.
+ * Reports XPath expressions that the code builds from dynamic strings. The rule examines the first
+ * argument of `evaluate`, `compile`, `selectNodes` and similar methods. It reports only in files
+ * that import an XPath library, or when the receiver is an XPath object. An attacker can change the
+ * meaning of the query with input such as `' or '1'='1`. Use a variable resolver and `$var`
+ * placeholders. See the OWASP XPath Injection Prevention Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -32,7 +32,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * ```
  */
 class XPathInjection(config: Config) :
-    SecurityRule(config, OwaspCategory.A05, "XPath expressions should not be built from input.") {
+    SecurityRule(config, OwaspCategory.A05, "Do not build XPath expressions from input.") {
 
   @Configuration("simple names of methods that take an XPath expression as first argument")
   private val sinkMethods: List<String> by

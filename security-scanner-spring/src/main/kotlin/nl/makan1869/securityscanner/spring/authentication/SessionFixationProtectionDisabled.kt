@@ -11,8 +11,8 @@ import nl.makan1869.securityscanner.psi.receiverName
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports disabling Spring Security's session fixation protection. Without it, an attacker who
- * planted a session id before login keeps access to the authenticated session. Prefer
+ * Reports code that turns off the session fixation protection of Spring Security. Without it, an
+ * attacker who planted a session id before login keeps access to the authenticated session. Use
  * `migrateSession()` (the default) or `changeSessionId()`.
  *
  * Noncompliant:
@@ -32,7 +32,7 @@ class SessionFixationProtectionDisabled(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "Session fixation protection should not be disabled.",
+        "Do not turn off session fixation protection.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -49,7 +49,7 @@ class SessionFixationProtectionDisabled(config: Config) :
     if (disablesProtection) {
       report(
           expression,
-          "Session fixation protection is disabled; use migrateSession() or changeSessionId().",
+          "Session fixation protection is disabled. Use migrateSession() or changeSessionId().",
       )
     }
   }

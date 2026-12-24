@@ -23,15 +23,21 @@ private val CLIENT_NAME = Regex("(?i).*client.*")
 /**
  * Reports outgoing HTTP requests inside a Quarkus resource method, Reactive Routes handler, GraphQL
  * operation or WebSocket message handler where user input chooses the URL. An attacker can make the
- * server call internal services or cloud metadata endpoints (server-side request forgery). The rule
- * examines `baseUri(..)` and `baseUrl(..)` of `QuarkusRestClientBuilder` and `RestClientBuilder`,
- * `target(..)` of a JAX-RS client, the Vert.x `getAbs`, `postAbs` and `requestAbs` methods,
- * `HttpRequest.newBuilder(..)`, `URL(..).openConnection()`, `Request.Builder().url(..)` of OkHttp
- * and the Apache `HttpGet`, `HttpPost`, `HttpPut` and `HttpDelete` constructors. A URL with a fixed
- * scheme and host is not reported. A function that checks the value against an allow-list is not
- * reported. Use a fixed base URL, and let the user choose only a path variable or a key. Otherwise,
- * check the host against an allow-list. See the OWASP Server-Side Request Forgery Prevention Cheat
- * Sheet.
+ * server call internal services or cloud metadata endpoints (server-side request forgery).
+ *
+ * The rule examines these calls:
+ * - `baseUri(..)` and `baseUrl(..)` of `QuarkusRestClientBuilder` and `RestClientBuilder`.
+ * - `target(..)` of a JAX-RS client.
+ * - The Vert.x `getAbs`, `postAbs` and `requestAbs` methods.
+ * - `HttpRequest.newBuilder(..)`, `URL(..).openConnection()` and `Request.Builder().url(..)` of
+ *   OkHttp.
+ * - The Apache `HttpGet`, `HttpPost`, `HttpPut` and `HttpDelete` constructors.
+ *
+ * The rule does not report a URL with a fixed scheme and host. It does not report a function that
+ * checks the value against an allow-list.
+ *
+ * Use a fixed base URL. Let the user choose only a path variable or a key. Otherwise, check the
+ * host against an allow-list. See the OWASP Server-Side Request Forgery Prevention Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -53,7 +59,7 @@ class ServerSideRequestForgery(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "Outgoing request URLs should not come from user input.",
+        "Do not take the URLs of outgoing requests from user input.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -68,8 +74,8 @@ class ServerSideRequestForgery(config: Config) :
       report(
           expression,
           "The URL of this request comes from user input (server-side request forgery). " +
-              "Use a fixed base URL and let the user choose only a path variable, " +
-              "or check the host against an allow-list.",
+              "Use a fixed base URL. Let the user choose only a path variable. " +
+              "Alternatively, check the host against an allow-list.",
       )
     }
   }

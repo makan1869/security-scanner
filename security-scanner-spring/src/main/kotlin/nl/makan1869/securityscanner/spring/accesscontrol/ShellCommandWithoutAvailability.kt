@@ -20,22 +20,23 @@ private val METHOD_SECURITY_ANNOTATIONS = setOf("PreAuthorize", "Secured", "Role
 private val NAME_ATTRIBUTES = setOf("key", "command", "name", "value")
 private val CAMEL_CASE_BOUNDARY = Regex("([a-z0-9])([A-Z])")
 
-// The verb must be the whole name or be followed by a word boundary (camelCase, ' ', '-', '_'), so
-// `addUser`, `add-user` and `delete` match but `address` and `settings` don't.
+// The verb must be the whole name or be followed by a word boundary (camelCase, ' ', '-', '_'). So
+// `addUser`, `add-user` and `delete` match, but `address` and `settings` do not.
 private const val DEFAULT_COMMAND_NAMES =
     "(?i:delete|remove|drop|purge|truncate|create|add|update|set|reset|grant|revoke|disable|" +
         "enable|shutdown|stop|restart|exec|run|deploy|import|migrate)([A-Z_ -].*)?"
 
 /**
- * Reports Spring Shell commands (`@ShellMethod` or `@Command`) with the name of a state-changing or
- * privileged operation (`delete...`, `shutdown`, `grant...`) that have no availability or
- * authorization check. Anyone who can open the shell can run such a command. The risk is highest
- * when the shell is reachable remotely, for example over SSH. Guard the command with an
+ * Reports Spring Shell commands (`@ShellMethod` or `@Command`) that have no availability or
+ * authorization check. Their name shows a state-changing or privileged operation (`delete...`,
+ * `shutdown`, `grant...`). Anyone who can open the shell can run such a command. The risk is
+ * highest when the shell is reachable remotely, for example over SSH. Guard the command with an
  * availability provider (`@ShellMethodAvailability`, a `<command>Availability` method,
- * `availabilityProvider`, `@CommandAvailability`) that checks the current user, or with method
- * security (`@PreAuthorize`, `@Secured`, `@RolesAllowed`). For a local-only admin tool, where
- * access to the shell is already access to the machine, turn the rule off with `active: false` or
- * narrow `commandNames`.
+ * `availabilityProvider`, `@CommandAvailability`) that checks the current user. Alternatively, use
+ * method security (`@PreAuthorize`, `@Secured`, `@RolesAllowed`).
+ *
+ * For a local-only admin tool, access to the shell is already access to the machine. In that case,
+ * turn the rule off with `active: false` or narrow `commandNames`.
  *
  * Noncompliant:
  * ```kotlin
@@ -62,7 +63,7 @@ class ShellCommandWithoutAvailability(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "Privileged Spring Shell commands should have an availability or authorization check.",
+        "Give privileged Spring Shell commands an availability or authorization check.",
     ) {
 
   @Configuration(
@@ -77,7 +78,7 @@ class ShellCommandWithoutAvailability(config: Config) :
     if (names.any { commandNames.matches(it) } && !function.isGuarded(names, owner)) {
       report(
           function,
-          "Command '${names.first()}' can be run by anyone with shell access; guard it with an " +
+          "Command '${names.first()}' can be run by anyone with shell access. Guard it with an " +
               "availability provider (@ShellMethodAvailability, @CommandAvailability) or " +
               "method security (@PreAuthorize, @Secured, @RolesAllowed).",
       )

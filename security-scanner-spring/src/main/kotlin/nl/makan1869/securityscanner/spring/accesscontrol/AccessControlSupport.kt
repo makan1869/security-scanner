@@ -41,8 +41,8 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
   }
 
   /**
-   * `true` if [element] references user input, ignoring parts that are reduced to a plain file name
-   * (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`, `File(x).name`).
+   * `true` if [element] references user input, ignoring parts that the code reduces to a plain file
+   * name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`, `File(x).name`).
    */
   fun isTainted(element: PsiElement): Boolean =
       when {
@@ -72,11 +72,10 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
 }
 
 /**
- * The user input available at this element, or `null` when the element is not inside a Spring
- * request handler (a function annotated with a request mapping annotation). With [includeShell],
- * Spring Shell commands count as handlers too, and all their parameters are user input. With
- * [includeMessaging], Spring for GraphQL and STOMP message handlers count as well. Rules about the
- * HTTP response keep both flags off.
+ * The user input at this element, or `null` outside a Spring request handler (a function with a
+ * request mapping annotation). With [includeShell], Spring Shell commands also count as handlers.
+ * All their parameters are user input. With [includeMessaging], Spring for GraphQL and STOMP
+ * message handlers count as well. Rules about the HTTP response keep both flags off.
  */
 internal fun PsiElement.handlerUserInput(
     includeShell: Boolean = false,

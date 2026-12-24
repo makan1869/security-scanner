@@ -13,10 +13,10 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 
 /**
- * Reports JAX-RS request body parameters and `@BeanParam` parameters that are not validated.
- * Without `@Valid`, Quarkus binds untrusted input into the object without enforcing any bean
- * validation constraints. Parameters of a type that bean validation does not apply to (see
- * `ignoredTypes`) are skipped.
+ * Reports JAX-RS request body parameters and `@BeanParam` parameters that the code does not
+ * validate. Without `@Valid`, Quarkus binds untrusted input into the object without enforcement of
+ * bean validation constraints. The rule skips parameters of a type that bean validation does not
+ * apply to (see `ignoredTypes`).
  *
  * Noncompliant:
  * ```kotlin
@@ -34,7 +34,7 @@ class MissingRequestBodyValidation(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A06,
-        "Request body and bean parameters should be validated.",
+        "Validate request body and bean parameters.",
     ) {
 
   @Configuration("Simple names of parameter types for which bean validation makes no sense.")
@@ -90,7 +90,10 @@ class MissingRequestBodyValidation(config: Config) :
         .filter { !it.hasAnnotation("Valid") && it.typeName !in ignoredTypes }
         .forEach { parameter ->
           val kind = if (parameter.isBeanParam()) "@BeanParam" else "Request body"
-          report(parameter, "$kind parameter '${parameter.name}' is not validated; add @Valid.")
+          report(
+              parameter,
+              "The code does not validate $kind parameter '${parameter.name}'. Add @Valid.",
+          )
         }
   }
 

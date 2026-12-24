@@ -21,12 +21,13 @@ import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
- * Reports deserialization that can instantiate attacker-chosen classes: Java native serialization
- * (`ObjectInputStream`, `XMLDecoder`, `SerializationUtils.deserialize`), unrestricted `XStream`,
- * Jackson default typing and `@JsonTypeInfo(use = CLASS)`, snakeyaml's general-purpose
- * `Constructor`, and Kryo without required class registration. Use a data format with a fixed
- * schema, or restrict deserializable types with an allow-list. Spring's own deserializers are
- * covered by the `UnsafeDeserialization` rule of the Spring rule set.
+ * Reports deserialization that can create instances of classes that an attacker chooses. The rule
+ * reports Java native serialization (`ObjectInputStream`, `XMLDecoder`,
+ * `SerializationUtils.deserialize`) and unrestricted `XStream`. It also reports Jackson default
+ * typing, `@JsonTypeInfo(use = CLASS)`, the general-purpose `Constructor` of snakeyaml, and Kryo
+ * without required class registration. Use a data format with a fixed schema. Alternatively,
+ * restrict deserializable types with an allow-list. The `UnsafeDeserialization` rule of the Spring
+ * rule set covers the deserializers of Spring.
  *
  * Noncompliant:
  * ```kotlin
@@ -47,7 +48,7 @@ class UnsafeDeserialization(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A08,
-        "Untrusted data should not be deserialized into arbitrary types.",
+        "Do not deserialize untrusted data into arbitrary types.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -141,8 +142,8 @@ class UnsafeDeserialization(config: Config) :
   private fun reportSink(element: KtElement, sink: String) {
     report(
         element,
-        "Unsafe deserialization via $sink can instantiate attacker-chosen classes; use a " +
-            "schema-based format or restrict the allowed types.",
+        "Unsafe deserialization with $sink can instantiate attacker-chosen classes. Use a " +
+            "schema-based format. Alternatively, restrict the allowed types.",
     )
   }
 

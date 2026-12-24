@@ -29,9 +29,10 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * Reports request handlers, GraphQL operations and WebSocket message handlers that interpolate or
  * concatenate user input directly into a log message (log injection / log forging). An attacker can
  * add CR/LF characters to forge log lines. Pass the value as a placeholder argument (`infof("user
- * %s", name)`, `infov("user {0}", name)`) or sanitize it first. Values passed through a function
- * whose name contains `sanitize`, `escape`, `encode` or `replace` are not reported. Recognises
- * Quarkus' static `Log`, JBoss Logging and the other loggers of the core rule set.
+ * %s", name)`, `infov("user {0}", name)`). Alternatively, sanitize it first. The rule does not
+ * report values that pass through a function whose name contains `sanitize`, `escape`, `encode` or
+ * `replace`. The rule recognizes the static `Log` of Quarkus, JBoss Logging and the other loggers
+ * of the core rule set.
  *
  * Noncompliant:
  * ```kotlin
@@ -57,7 +58,7 @@ class LogInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A09,
-        "User input should not be interpolated into log messages.",
+        "Do not put user input into log messages.",
     ) {
 
   @Configuration("regular expression matching the names of logger variables")
@@ -72,8 +73,8 @@ class LogInjection(config: Config) :
     if (expression.messageExpressions().any { it.interpolatesUnsanitized(inputs) }) {
       report(
           expression,
-          "User input is interpolated into a log message, which allows log forging; " +
-              "use a placeholder argument or sanitize the value first.",
+          "The code interpolates user input into a log message. This allows log forging. " +
+              "Use a placeholder argument. Alternatively, sanitize the value first.",
       )
     }
   }

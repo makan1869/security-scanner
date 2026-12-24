@@ -9,10 +9,10 @@ import nl.makan1869.securityscanner.psi.isUnqualified
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports Spring's MD5 helpers in `org.springframework.util.DigestUtils`: `md5Digest`,
- * `md5DigestAsHex` and `appendMd5DigestAsHex`. MD5 is a broken hash; use SHA-256 or stronger for
- * integrity, and BCrypt/Argon2 for passwords. These names do not exist in commons-codec, whose
- * `DigestUtils` is covered by the core rule of the same name.
+ * Reports the MD5 helpers of Spring in `org.springframework.util.DigestUtils`: `md5Digest`,
+ * `md5DigestAsHex` and `appendMd5DigestAsHex`. MD5 is a broken hash. Use SHA-256 or stronger for
+ * integrity. Use BCrypt or Argon2 for passwords. These names do not exist in commons-codec. The
+ * core rule of the same name covers its `DigestUtils`.
  *
  * Noncompliant:
  * ```kotlin
@@ -29,7 +29,7 @@ class WeakHashAlgorithm(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Weak hash algorithms (MD2, MD5, SHA-1) must not be used.",
+        "Do not use weak hash algorithms (MD2, MD5, SHA-1).",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -41,8 +41,8 @@ class WeakHashAlgorithm(config: Config) :
     if (isSpringDigest) {
       report(
           expression,
-          "DigestUtils.$name uses MD5, a broken hash; use SHA-256 or stronger " +
-              "(and BCrypt/Argon2 for passwords).",
+          "DigestUtils.$name uses MD5, a broken hash. Use SHA-256 or stronger. " +
+              "Use BCrypt or Argon2 for passwords.",
       )
     }
   }

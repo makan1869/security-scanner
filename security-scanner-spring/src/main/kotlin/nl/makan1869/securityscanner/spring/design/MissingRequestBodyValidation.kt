@@ -14,10 +14,11 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
- * Reports `@RequestBody` and `@ModelAttribute` handler parameters that are not validated. Without
- * `@Valid` or `@Validated`, Spring binds untrusted input into the object without enforcing any bean
- * validation constraints. Handlers in a class annotated with `@Validated` are skipped, as are
- * parameters of a type that bean validation does not apply to (see `ignoredTypes`).
+ * Reports `@RequestBody` and `@ModelAttribute` handler parameters that the code does not validate.
+ * Without `@Valid` or `@Validated`, Spring binds untrusted input into the object without
+ * enforcement of bean validation constraints. The rule skips handlers in a class annotated with
+ * `@Validated`. It also skips parameters of a type that bean validation does not apply to (see
+ * `ignoredTypes`).
  *
  * Noncompliant:
  * ```kotlin
@@ -35,7 +36,7 @@ class MissingRequestBodyValidation(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A06,
-        "Request body and model attribute parameters should be validated.",
+        "Validate request body and model attribute parameters.",
     ) {
 
   @Configuration("Simple names of parameter types for which bean validation makes no sense.")
@@ -84,7 +85,8 @@ class MissingRequestBodyValidation(config: Config) :
       val kind = if (parameter.hasAnnotation("RequestBody")) "@RequestBody" else "@ModelAttribute"
       report(
           parameter,
-          "$kind parameter '${parameter.name}' is not validated; add @Valid or @Validated.",
+          "The code does not validate $kind parameter '${parameter.name}'. " +
+              "Add @Valid or @Validated.",
       )
     }
   }

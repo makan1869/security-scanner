@@ -21,21 +21,21 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
- * Reports Spring cookies that miss the `Secure` or `HttpOnly` attribute.
+ * Reports Spring cookies that lack the `Secure` or `HttpOnly` attribute.
  *
  * The rule reports an explicit `.secure(false)` or `.httpOnly(false)` on a `ResponseCookie`
  * builder. It reports `setUseSecureCookie(false)`, `useSecureCookie = false`,
- * `setUseHttpOnlyCookie(false)` and `useHttpOnlyCookie = false` on Spring Session's
- * `DefaultCookieSerializer`.
+ * `setUseHttpOnlyCookie(false)` and `useHttpOnlyCookie = false` on `DefaultCookieSerializer` of
+ * Spring Session.
  *
  * The rule also reports a `ResponseCookie.from(..)` chain with `sameSite("None")` and without
  * `secure(true)`. Browsers reject such a cookie. It reports a `DefaultCookieSerializer` that sets
  * `SameSite=None` in a function that does not enable `useSecureCookie`.
  *
- * `ResponseCookie` sets neither attribute by default. The rule reports a chain when the literal
- * cookie name contains `sess`, `sid`, `auth`, `token`, `jwt` or `remember`, and the chain sets
- * neither `secure(true)` nor `httpOnly(true)`. It reports each missing attribute once for each
- * chain. See the OWASP Session Management Cheat Sheet.
+ * `ResponseCookie` sets neither attribute by default. The rule reports a chain when two conditions
+ * are true. The literal cookie name contains `sess`, `sid`, `auth`, `token`, `jwt` or `remember`.
+ * The chain sets neither `secure(true)` nor `httpOnly(true)`. It reports each missing attribute
+ * once for each chain. See the OWASP Session Management Cheat Sheet.
  *
  * The rule does not report `CookieCsrfTokenRepository.withHttpOnlyFalse()`. The `InsecureCookie`
  * rule of the core rule set covers servlet `Cookie` setters.
@@ -60,7 +60,7 @@ class InsecureCookie(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "Cookies should be created with the Secure and HttpOnly attributes.",
+        "Create cookies with the Secure and HttpOnly attributes.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {

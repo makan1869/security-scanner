@@ -13,14 +13,15 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
 
 /**
- * Reports JSON Web Tokens that are issued without an expiry time, and verifiers that accept too
- * much clock skew. The rule examines only token builders that are written as one call chain: jjwt
- * `Jwts.builder()...compact()`, auth0 `JWT.create()...sign(..)` and Nimbus
- * `JWTClaimsSet.Builder()...build()`. A builder that is stored in a variable is not reported. The
+ * Reports JSON Web Tokens that the code issues without an expiry time, and verifiers that accept
+ * too much clock skew. The rule examines only token builders that the code writes as one call
+ * chain. These are jjwt `Jwts.builder()...compact()`, auth0 `JWT.create()...sign(..)` and Nimbus
+ * `JWTClaimsSet.Builder()...build()`. The rule does not report a builder that a variable holds. The
  * rule also reports a literal clock skew that is larger than `maxLeewaySeconds`
- * (`setAllowedClockSkewSeconds`, `clockSkewSeconds`, `acceptLeeway`, `acceptExpiresAt`). A token
- * that never expires is valid for ever after it leaks. Read the OWASP JSON Web Token Cheat Sheet.
- * Always set an expiry time and keep the clock skew small.
+ * (`setAllowedClockSkewSeconds`, `clockSkewSeconds`, `acceptLeeway`, `acceptExpiresAt`).
+ *
+ * A token that never expires stays valid forever after it leaks. Read the OWASP JSON Web Token
+ * Cheat Sheet. Always set an expiry time and keep the clock skew small.
  *
  * Noncompliant:
  * ```kotlin
@@ -38,7 +39,7 @@ class JwtWeakClaims(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "JSON Web Tokens should expire and should not accept a large clock skew.",
+        "Make JSON Web Tokens expire. Do not accept a large clock skew.",
     ) {
 
   @Configuration("Largest accepted literal clock skew in seconds.")
@@ -52,7 +53,7 @@ class JwtWeakClaims(config: Config) :
     } else if (isTokenWithoutExpiry(expression, name)) {
       report(
           expression,
-          "This JWT is issued without an expiry time. Set the expiration claim " +
+          "This JWT has no expiry time. Set the expiration claim " +
               "(for example expiration(..), withExpiresAt(..) or expirationTime(..)).",
       )
     }

@@ -7,8 +7,8 @@ import dev.detekt.api.Rule
 import org.jetbrains.kotlin.psi.KtElement
 
 /**
- * Base class for all rules in this rule set. Ties a rule to an [OwaspCategory], which prefixes the
- * description and every reported message and provides the documentation URL.
+ * Base class for all rules in this rule set. It ties a rule to an [OwaspCategory]. The category
+ * prefixes the description and each reported message. It also gives the documentation URL.
  *
  * @param config the rule configuration.
  * @property category the OWASP Top 10 category this rule detects issues for.

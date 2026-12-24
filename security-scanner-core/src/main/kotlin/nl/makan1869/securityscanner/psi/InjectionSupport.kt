@@ -44,8 +44,8 @@ fun KtExpression.isConstantLike(constants: Set<String>): Boolean =
     }
 
 /**
- * One hop of data flow: for a reference to a local property of the enclosing function, its
- * initializer; otherwise the expression itself.
+ * One step of data flow. For a reference to a local property of the enclosing function, it gives
+ * the initializer. For any other expression, it gives the expression itself.
  */
 @InternalSecurityScannerApi
 fun KtExpression.resolveLocalValue(): KtExpression {
@@ -62,7 +62,7 @@ fun KtExpression.resolveLocalValue(): KtExpression {
 
 /**
  * Splits a string template, `+` concatenation or `format` call into its literal text and its
- * non-constant parts. Returns `null` for any other expression or when there is nothing dynamic.
+ * non-constant parts. Gives `null` for any other expression or when nothing is dynamic.
  */
 @InternalSecurityScannerApi
 fun KtExpression.dynamicStringParts(): StringParts? {
@@ -134,7 +134,7 @@ private fun collectFormatParts(
   parts.addAll(rest)
 }
 
-/** `true` if the expression is a call to one of [names], e.g. `HtmlUtils.htmlEscape(x)`. */
+/** `true` if the expression is a call to one of [names], for example `HtmlUtils.htmlEscape(x)`. */
 @InternalSecurityScannerApi
 fun KtExpression.isCallTo(names: Set<String>): Boolean =
     when (val expression = unwrapParentheses()) {
@@ -145,7 +145,7 @@ fun KtExpression.isCallTo(names: Set<String>): Boolean =
 
 /**
  * `true` if the file of this element imports one of the [packages] or a type below it. Star imports
- * such as `org.jooq.*` count.
+ * such as `org.jooq.*` also count.
  */
 @InternalSecurityScannerApi
 fun PsiElement.importsAny(vararg packages: String): Boolean {
@@ -159,7 +159,8 @@ fun PsiElement.importsAny(vararg packages: String): Boolean {
 /**
  * `true` if this expression builds an LDAP distinguished name from dynamic parts, for example
  * `"uid=$name,ou=x"`. The function follows one local `val`. At least one dynamic part must not be a
- * call to one of the [encoders]. The literal text must contain an `=`, or the string is not a name.
+ * call to one of the [encoders]. The literal text must contain an `=`. If not, the string is not a
+ * name.
  */
 @InternalSecurityScannerApi
 fun KtExpression.hasUnencodedDynamicDn(encoders: Set<String>): Boolean {

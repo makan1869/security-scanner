@@ -25,9 +25,10 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * below `minimumIterations`. It checks `PBEKeySpec` and `PBEParameterSpec` with a literal salt. It
  * checks `BCrypt.hashpw` with a literal salt string, and `BCrypt.gensalt(n)` with a cost below
  * `minimumBcryptCost`. A salt is literal when it comes from `"..".toByteArray()`, `byteArrayOf(..)`
- * or a `ByteArray(n)` that the function never fills. The default iteration count is for
- * PBKDF2-HMAC-SHA256. See the OWASP Password Storage Cheat Sheet. Use a random salt for each
- * password and a high work factor.
+ * or a `ByteArray(n)` that the function never fills.
+ *
+ * The default iteration count is for PBKDF2-HMAC-SHA256. See the OWASP Password Storage Cheat
+ * Sheet. Use a random salt for each password. Use a high work factor.
  *
  * Noncompliant:
  * ```kotlin
@@ -47,7 +48,7 @@ class WeakKeyDerivation(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Password hashing must use random salts and a high work factor.",
+        "Use random salts and a high work factor for password hashing.",
     ) {
 
   @Configuration("Minimum number of PBKDF2 iterations.")
@@ -65,7 +66,7 @@ class WeakKeyDerivation(config: Config) :
         if (iterations != null && iterations < minimumIterations) {
           report(
               expression,
-              "$iterations iterations are too few; use at least $minimumIterations.",
+              "$iterations iterations are too few. Use at least $minimumIterations.",
           )
         }
       }
@@ -77,14 +78,14 @@ class WeakKeyDerivation(config: Config) :
         if (salt != null) {
           report(
               expression,
-              "The BCrypt salt is a literal; use BCrypt.gensalt() for each password.",
+              "The BCrypt salt is a literal. Use BCrypt.gensalt() for each password.",
           )
         }
       }
       expression.isStaticCall("BCrypt", "gensalt") -> {
         val cost = expression.argument(0)?.literalIntValue()
         if (cost != null && cost < minimumBcryptCost) {
-          report(expression, "BCrypt cost $cost is too low; use at least $minimumBcryptCost.")
+          report(expression, "BCrypt cost $cost is too low. Use at least $minimumBcryptCost.")
         }
       }
     }
@@ -92,7 +93,7 @@ class WeakKeyDerivation(config: Config) :
 
   private fun checkSalt(call: KtCallExpression, salt: KtExpression?) {
     if (salt != null && isStaticSalt(salt)) {
-      report(call, "The salt is a constant; generate a random salt with SecureRandom.")
+      report(call, "The salt is a constant. Generate a random salt with SecureRandom.")
     }
   }
 

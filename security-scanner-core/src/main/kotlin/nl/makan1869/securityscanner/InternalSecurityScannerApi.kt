@@ -1,11 +1,11 @@
 package nl.makan1869.securityscanner
 
 /**
- * Marks declarations that are shared between the security-scanner modules but are not a stable API:
- * they can change or disappear in any release.
+ * Marks declarations that the security-scanner modules share. These declarations are not a stable
+ * API. They can change or go away in any release.
  */
 @RequiresOptIn(
-    message = "Internal security-scanner API; it may change without notice.",
+    message = "Internal security-scanner API. It may change without notice.",
     level = RequiresOptIn.Level.ERROR,
 )
 @Retention(AnnotationRetention.BINARY)

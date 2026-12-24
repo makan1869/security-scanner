@@ -52,7 +52,7 @@ fun KtExpression.isTrueLiteral(): Boolean =
     unwrapParentheses().let { it is KtConstantExpression && it.text == "true" }
 
 /**
- * `true` if the expression yields bytes from a literal: `"abc".toByteArray()`, `byteArrayOf(1, 2)`
+ * `true` if the expression gives bytes from a literal: `"abc".toByteArray()`, `byteArrayOf(1, 2)`
  * with constants only, or a decode call of a string literal such as `Decoders.BASE64.decode("..")`.
  */
 @InternalSecurityScannerApi

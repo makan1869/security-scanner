@@ -37,7 +37,7 @@ internal val REQUEST_PARAMETER_ANNOTATIONS: Set<String> =
 
 /**
  * Spring Shell command annotations: `@ShellMethod` (Spring Shell 2) and `@Command` (Spring Shell
- * 3). The parameters of such a command are typed in by whoever can reach the shell.
+ * 3). The parameters of such a command come from whoever can reach the shell.
  */
 internal val SHELL_COMMAND_ANNOTATIONS: Set<String> = setOf("ShellMethod", "Command")
 
@@ -80,7 +80,7 @@ internal fun KtNamedFunction.isGraphQlHandler(): Boolean =
 
 /**
  * `true` if this function is a Spring for GraphQL handler or a Spring messaging (STOMP) handler.
- * Their parameters are sent by clients but the handler does not produce an HTTP response.
+ * Clients send their parameters, but the handler does not produce an HTTP response.
  */
 internal fun KtNamedFunction.isMessagingHandler(): Boolean =
     isGraphQlHandler() || hasAnnotation(*MESSAGE_HANDLER_ANNOTATIONS.toTypedArray())
@@ -101,9 +101,11 @@ private val KtParameter.simpleTypeName: String?
   }
 
 /**
- * The parameters of this function that carry user input: request-bound parameters of a request
- * handler, all parameters of a Spring Shell command, `@Argument` parameters of a GraphQL handler,
- * and the payload, destination variables and headers of a messaging handler.
+ * The parameters of this function that carry user input. These are:
+ * - The request-bound parameters of a request handler.
+ * - All parameters of a Spring Shell command.
+ * - The `@Argument` parameters of a GraphQL handler.
+ * - The payload, destination variables and headers of a messaging handler.
  */
 internal fun KtNamedFunction.userInputParameters(): List<KtParameter> {
   val shell = isShellCommand()

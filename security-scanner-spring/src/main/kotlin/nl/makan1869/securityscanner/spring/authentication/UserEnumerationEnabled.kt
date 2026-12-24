@@ -36,7 +36,7 @@ class UserEnumerationEnabled(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "Authentication providers must hide user-not-found exceptions.",
+        "Hide user-not-found exceptions in authentication providers.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {

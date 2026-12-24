@@ -13,10 +13,10 @@ import nl.makan1869.securityscanner.psi.resolveLocalValue
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports Bean Validation message templates built from dynamic strings. Hibernate Validator
- * evaluates Expression Language in these templates. Input in a template can run code on the server.
- * Use a constant template with a parameter, or escape the value first. See the OWASP Injection
- * Prevention Cheat Sheet.
+ * Reports Bean Validation message templates that the code builds from dynamic strings. Hibernate
+ * Validator evaluates Expression Language in these templates. Input in a template can run code on
+ * the server. Use a constant template with a parameter. Alternatively, escape the value first. See
+ * the OWASP Injection Prevention Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -33,7 +33,7 @@ class ConstraintViolationTemplateInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "Constraint violation templates should not be built from input.",
+        "Do not build constraint violation templates from input.",
     ) {
 
   @Configuration("simple names of functions that escape a value for a message template")
@@ -47,9 +47,9 @@ class ConstraintViolationTemplateInjection(config: Config) :
     if (parts.dynamic.any { !it.resolveLocalValue().isCallTo(escaperNames) }) {
       report(
           expression,
-          "The constraint violation template is built from dynamic values. Hibernate " +
+          "The code builds the constraint violation template from dynamic values. Hibernate " +
               "Validator evaluates Expression Language in it, so this allows code injection. " +
-              "Use a constant template, or escape the value with escapeEL.",
+              "Use a constant template. Alternatively, escape the value with escapeEL.",
       )
     }
   }

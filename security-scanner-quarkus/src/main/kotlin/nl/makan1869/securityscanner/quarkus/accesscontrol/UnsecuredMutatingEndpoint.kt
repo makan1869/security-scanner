@@ -13,17 +13,17 @@ private val SECURITY_ANNOTATIONS =
     arrayOf("RolesAllowed", "Authenticated", "PermissionsAllowed", "DenyAll", "PermitAll")
 
 /**
- * Reports JAX-RS resource methods that change state (`@POST`, `@PUT`, `@PATCH`, `@DELETE`) when
- * neither the method nor its class carries a Quarkus security annotation (`@RolesAllowed`,
- * `@Authenticated`, `@PermissionsAllowed`, `@DenyAll`). An explicit `@PermitAll` is a conscious
- * decision and is not reported. Interface methods without a body (such as REST client interfaces)
- * are ignored.
+ * Reports JAX-RS resource methods that change state (`@POST`, `@PUT`, `@PATCH`, `@DELETE`) and have
+ * no Quarkus security annotation. The annotations are `@RolesAllowed`, `@Authenticated`,
+ * `@PermissionsAllowed` and `@DenyAll`. The method or its class must have one of them. An explicit
+ * `@PermitAll` is a conscious decision, so the rule does not report it. The rule ignores interface
+ * methods without a body (such as REST client interfaces).
  *
- * The rule only sees annotations. Endpoints can also be secured through configuration, such as
+ * The rule only sees annotations. Configuration can also secure endpoints, such as
  * `quarkus.security.jaxrs.deny-unannotated-endpoints=true`,
  * `quarkus.security.jaxrs.default-roles-allowed` or HTTP permission paths
  * (`quarkus.http.auth.permission.*`). If your application secures endpoints that way, suppress the
- * rule on those classes with `@Suppress("UnsecuredMutatingEndpoint")` or deactivate it
+ * rule on those classes with `@Suppress("UnsecuredMutatingEndpoint")`. Alternatively, deactivate it
  * (`UnsecuredMutatingEndpoint: active: false`) in the detekt configuration.
  *
  * Noncompliant:
@@ -51,7 +51,7 @@ class UnsecuredMutatingEndpoint(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "State-changing endpoints should have a security annotation.",
+        "Give state-changing endpoints a security annotation.",
     ) {
 
   override fun visitNamedFunction(function: KtNamedFunction) {
@@ -69,9 +69,9 @@ class UnsecuredMutatingEndpoint(config: Config) :
     if (!secured && !restClient) {
       report(
           function,
-          "State-changing endpoint '${function.name}' has no security annotation; add " +
-              "@RolesAllowed, @Authenticated or @PermissionsAllowed, or @PermitAll if it is " +
-              "meant to be public.",
+          "State-changing endpoint '${function.name}' has no security annotation. Add " +
+              "@RolesAllowed, @Authenticated or @PermissionsAllowed. If the endpoint is " +
+              "public, add @PermitAll.",
       )
     }
   }

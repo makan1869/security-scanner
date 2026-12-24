@@ -46,7 +46,7 @@ internal val REQUEST_PARAMETER_ANNOTATIONS: Set<String> =
         "Body",
     )
 
-/** Parameter types injected by the framework; they never carry the request body. */
+/** Parameter types that the framework injects. They never carry the request body. */
 internal val CONTEXT_PARAMETER_TYPES: Set<String> =
     setOf(
         "SecurityContext",
@@ -83,7 +83,7 @@ internal val KtNamedFunction.resourceClass: KtClassOrObject?
 
 /**
  * The request body parameter of a JAX-RS resource method: the parameter without a binding
- * annotation or `@Context` whose type is not injected by the framework.
+ * annotation or `@Context` whose type the framework does not inject.
  */
 internal val KtNamedFunction.bodyParameter: KtParameter?
   get() = valueParameters.firstOrNull { parameter ->
@@ -145,8 +145,8 @@ internal fun KtNamedFunction.isMessagingHandler(): Boolean =
 /**
  * Names of the parameters of the enclosing function that carry user input. For a request handler,
  * these are the parameters with a request-binding annotation and the request body parameter. For a
- * GraphQL operation or WebSocket message handler, these are all parameters except the ones that the
- * framework injects and the `@Source` parameter of a GraphQL field resolver.
+ * GraphQL operation or WebSocket message handler, these are all parameters. The exceptions are the
+ * parameters that the framework injects and the `@Source` parameter of a GraphQL field resolver.
  */
 internal fun PsiElement.userInputParameterNames(): Set<String> {
   val function = getParentOfType<KtNamedFunction>(strict = false) ?: return emptySet()

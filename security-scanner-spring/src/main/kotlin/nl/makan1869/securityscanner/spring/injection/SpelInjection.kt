@@ -10,8 +10,9 @@ import nl.makan1869.securityscanner.psi.isConstantLike
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports Spring Expression Language (SpEL) injection risks: parsing a non-constant expression and
- * evaluating with a `StandardEvaluationContext`, which allows arbitrary type and method access.
+ * Reports Spring Expression Language (SpEL) injection risks. The rule reports the parsing of a
+ * non-constant expression. It also reports evaluation with a `StandardEvaluationContext`, which
+ * allows arbitrary type and method access.
  *
  * Noncompliant:
  * ```kotlin
@@ -26,7 +27,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * ```
  */
 class SpelInjection(config: Config) :
-    SecurityRule(config, OwaspCategory.A05, "SpEL expressions should not be built from input.") {
+    SecurityRule(config, OwaspCategory.A05, "Do not build SpEL expressions from input.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
@@ -37,7 +38,7 @@ class SpelInjection(config: Config) :
         if (argument != null && !argument.isConstantLike(expression.constantNames())) {
           report(
               expression,
-              "SpEL expression is not a constant; evaluating it allows remote code execution. " +
+              "SpEL expression is not a constant. Evaluating it allows remote code execution. " +
                   "Never parse input as SpEL.",
           )
         }
@@ -45,7 +46,7 @@ class SpelInjection(config: Config) :
       "StandardEvaluationContext" -> {
         report(
             expression,
-            "StandardEvaluationContext allows arbitrary type and method access; use " +
+            "StandardEvaluationContext allows arbitrary type and method access. Use " +
                 "SimpleEvaluationContext.forReadOnlyDataBinding() instead.",
         )
       }

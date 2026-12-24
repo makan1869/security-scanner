@@ -70,8 +70,8 @@ abstract class VerifyRuleDocs : RuleDocsTask() {
     val committed = committedFile.orNull?.asFile?.takeIf { it.isFile }?.readText()
     if (committed != expected) {
       throw GradleException(
-          "${displayPath.get()} is out of date; run ./gradlew generateRuleDocs " +
-              "(expected output is in ${renderedFile.get().asFile})"
+          "${displayPath.get()} is out of date. Run ./gradlew generateRuleDocs " +
+          "(the expected output is in ${renderedFile.get().asFile})"
       )
     }
   }

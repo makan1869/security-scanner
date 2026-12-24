@@ -24,9 +24,9 @@ private val HEADER_CALLS = setOf("header", "putHeader")
 /**
  * Reports redirects inside a Quarkus request handler whose target comes from user input. Attackers
  * use such links to send victims to a malicious site from a trusted domain. Redirect only to
- * relative paths you build yourself, or validate the target against an allow-list. Covers JAX-RS
- * (`Response.seeOther`, `Response.temporaryRedirect`, `.location`, a `Location` header), Quarkus
- * `RestResponse` and Vert.x `putHeader`.
+ * relative paths that you build yourself. Alternatively, validate the target against an allow-list.
+ * The rule covers JAX-RS (`Response.seeOther`, `Response.temporaryRedirect`, `.location`, a
+ * `Location` header), Quarkus `RestResponse` and Vert.x `putHeader`.
  *
  * Noncompliant:
  * ```kotlin
@@ -50,7 +50,7 @@ private val HEADER_CALLS = setOf("header", "putHeader")
  * ```
  */
 class OpenRedirect(config: Config) :
-    SecurityRule(config, OwaspCategory.A01, "Redirect targets should not come from user input.") {
+    SecurityRule(config, OwaspCategory.A01, "Do not take redirect targets from user input.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
@@ -70,8 +70,8 @@ class OpenRedirect(config: Config) :
     if (tainted) {
       report(
           expression,
-          "Redirect target is taken from user input (open redirect); redirect to a fixed " +
-              "relative path or validate the target against an allow-list.",
+          "The redirect target comes from user input (open redirect). Redirect to a fixed " +
+              "relative path. Alternatively, validate the target against an allow-list.",
       )
     }
   }

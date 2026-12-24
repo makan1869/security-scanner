@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 // Helpers for regular expression injection rules (ReDoS). The rules in the Spring and Quarkus
-// rule sets share them. They only find where a pattern is created from an expression.
+// rule sets share them. They only find where the code creates a pattern from an expression.
 
 private const val PATTERN_CLASS = "Pattern"
 private val ESCAPE_CALLS = setOf("escape", "quote", "escapeReplacement")
@@ -22,10 +22,10 @@ private val ESCAPE_RECEIVERS = setOf("Regex", PATTERN_CLASS, "Matcher")
 private val REGEX_NAME = Regex("(?i).*(regex|pattern|matcher|^re$).*")
 
 /**
- * The expression that is compiled as a regular expression when this call creates one: `Regex(x)`,
- * `x.toRegex()`, `Pattern.compile(x)`, `Pattern.matches(x, input)` or `input.matches(x)` on a
- * `String`. Returns `null` for all other calls, and when the call asks for literal matching
- * (`RegexOption.LITERAL`, `Pattern.LITERAL`).
+ * The expression that the call compiles as a regular expression, when the call creates one:
+ * `Regex(x)`, `x.toRegex()`, `Pattern.compile(x)`, `Pattern.matches(x, input)` or
+ * `input.matches(x)` on a `String`. Gives `null` for all other calls, and when the call asks for
+ * literal matching (`RegexOption.LITERAL`, `Pattern.LITERAL`).
  */
 @InternalSecurityScannerApi
 fun KtCallExpression.regexPatternExpression(): KtExpression? {

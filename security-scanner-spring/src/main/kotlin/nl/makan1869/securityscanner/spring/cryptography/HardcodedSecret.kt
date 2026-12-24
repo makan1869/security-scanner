@@ -19,11 +19,12 @@ import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports secrets committed to Spring code: `@Value` placeholders with a literal default for a
- * secret property, and builder calls fed with literals (`.password()`, `.secret()`,
- * `.clientSecret()`, as on Spring Boot's `DataSourceBuilder` and Spring Authorization Server's
- * `RegisteredClient`). Passwords in `User` and in-memory user builder chains are left to
- * `HardcodedInMemoryUser`. The secret value is never included in the message.
+ * Reports secrets that the code of a Spring application contains. The rule reports `@Value`
+ * placeholders with a literal default for a secret property. It also reports builder calls that
+ * receive literals (`.password()`, `.secret()`, `.clientSecret()`, as on `DataSourceBuilder` of
+ * Spring Boot and `RegisteredClient` of Spring Authorization Server). The rule
+ * `HardcodedInMemoryUser` covers passwords in `User` and in-memory user builder chains. The message
+ * never contains the secret value.
  *
  * Noncompliant:
  * ```kotlin
@@ -39,12 +40,14 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * ```
  */
 class HardcodedSecret(config: Config) :
-    SecurityRule(config, OwaspCategory.A04, "Secrets must not be hardcoded in source code.") {
+    SecurityRule(config, OwaspCategory.A04, "Do not hardcode secrets in source code.") {
 
   @Configuration("`@Value` placeholder keys that denote a secret.")
   private val secretNamePattern: Regex by config(DEFAULT_SECRET_NAMES) { Regex(it) }
 
-  @Configuration("Names that look like labels or keys rather than secret values; never reported.")
+  @Configuration(
+      "Names that look like labels or keys and not like secret values. They are never reported.",
+  )
   private val ignoredNamePattern: Regex by config(DEFAULT_IGNORED_NAMES) { Regex(it) }
 
   override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
@@ -59,8 +62,8 @@ class HardcodedSecret(config: Config) :
     if (hasSecretDefault) {
       report(
           annotationEntry,
-          "@Value gives a secret property a literal default; remove the default and " +
-              "inject the secret from the environment or a secret store.",
+          "@Value gives a secret property a literal default. Remove the default. " +
+              "Inject the secret from the environment or a secret store.",
       )
     }
   }
@@ -76,7 +79,7 @@ class HardcodedSecret(config: Config) :
     if (hardcoded) {
       report(
           expression,
-          "A credential is built from a literal; load it from the environment " +
+          "The code builds a credential from a literal. Load it from the environment " +
               "or a secret store.",
       )
     }

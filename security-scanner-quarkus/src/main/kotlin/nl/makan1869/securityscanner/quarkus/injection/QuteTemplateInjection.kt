@@ -15,11 +15,11 @@ import nl.makan1869.securityscanner.quarkus.userInputParameterNames
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports Qute templates whose content is not constant: `Qute.fmt(template)` and
- * `engine.parse(template)` with a template that is built from dynamic values or that comes from
- * request input. Qute templates can call methods on the objects in their data, so attacker
- * controlled template content leads to server-side template injection. Load templates from files
- * (`@Location`, `engine.getTemplate(..)`) or use constant strings and pass the values as data.
+ * Reports Qute templates with non-constant content: `Qute.fmt(template)` and
+ * `engine.parse(template)` with a template that comes from dynamic values or request input. Qute
+ * templates can call methods on the objects in their data, so template content that an attacker
+ * controls leads to server-side template injection. Load templates from files (`@Location`,
+ * `engine.getTemplate(..)`). Alternatively, use constant strings and pass the values as data.
  *
  * Noncompliant:
  * ```kotlin
@@ -37,7 +37,7 @@ class QuteTemplateInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "Qute templates should not be built from dynamic content.",
+        "Do not build Qute templates from dynamic content.",
     ) {
 
   @Configuration("regular expression matching the names of Qute engine variables")
@@ -54,8 +54,9 @@ class QuteTemplateInjection(config: Config) :
     ) {
       report(
           expression,
-          "A Qute template is built from dynamic content; this allows server-side template " +
-              "injection. Use a constant template and pass the values as data.",
+          "The code builds a Qute template from dynamic content. " +
+              "This allows server-side template " +
+              "injection. Use a constant template. Pass the values as data.",
       )
     }
   }

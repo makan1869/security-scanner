@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 /**
  * Reports exported `@RepositoryRestResource` interfaces without method security. Spring Data REST
  * then exposes full CRUD endpoints for the repository, so authorization relies only on URL rules
- * elsewhere. Add `@PreAuthorize` (or similar) or set `exported = false`.
+ * elsewhere. Add `@PreAuthorize` or a similar annotation. Alternatively, set `exported = false`.
  *
  * Noncompliant:
  * ```kotlin
@@ -32,7 +32,7 @@ class UnprotectedRepositoryRestResource(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "Exported Spring Data REST repositories should have method security.",
+        "Give exported Spring Data REST repositories method security.",
     ) {
 
   override fun visitClass(klass: KtClass) {
@@ -40,8 +40,8 @@ class UnprotectedRepositoryRestResource(config: Config) :
     if (isUnprotectedExport(klass)) {
       report(
           klass,
-          "Repository '${klass.name}' is exported by Spring Data REST without method security; " +
-              "add @PreAuthorize or set exported = false.",
+          "Spring Data REST exports repository '${klass.name}' without method security. " +
+              "Add @PreAuthorize. Alternatively, set exported = false.",
       )
     }
   }

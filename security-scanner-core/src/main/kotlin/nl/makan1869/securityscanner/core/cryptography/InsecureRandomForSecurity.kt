@@ -24,13 +24,15 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 
 /**
- * Reports predictable random number generators (`java.util.Random`, `Math.random()`,
- * `kotlin.random.Random`, `ThreadLocalRandom`, commons-lang `RandomStringUtils.random*`) used
- * inside a function, property or variable whose name suggests a security purpose, see
- * `securitySensitiveNamePattern`. Use `SecureRandom` instead. The rule also reports a constant seed
- * for a `SecureRandom`: `SecureRandom(byteArrayOf(..))`, and `setSeed` with a literal,
- * `System.currentTimeMillis()` or `System.nanoTime()`. These findings do not depend on a name. A
- * `Random` with a literal seed is reported in a security-sensitive context.
+ * Reports predictable random number generators in a function, property or variable with a
+ * security-related name. The generators are `java.util.Random`, `Math.random()`,
+ * `kotlin.random.Random`, `ThreadLocalRandom` and commons-lang `RandomStringUtils.random*`. The
+ * option `securitySensitiveNamePattern` sets the names. Use `SecureRandom` instead.
+ *
+ * The rule also reports a constant seed for a `SecureRandom`: `SecureRandom(byteArrayOf(..))`, and
+ * `setSeed` with a literal, `System.currentTimeMillis()` or `System.nanoTime()`. These findings do
+ * not depend on a name. The rule reports a `Random` with a literal seed in a security-sensitive
+ * context.
  *
  * Noncompliant:
  * ```kotlin
@@ -50,7 +52,7 @@ class InsecureRandomForSecurity(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Security-sensitive values must use SecureRandom, not predictable generators.",
+        "Use SecureRandom, not predictable generators, for security-sensitive values.",
     ) {
 
   @Configuration("Names of functions, properties and variables that are security-sensitive.")
@@ -64,7 +66,7 @@ class InsecureRandomForSecurity(config: Config) :
     }
     val source = insecureSource(expression)
     if (source != null && isInSensitiveContext(expression)) {
-      report(expression, "$source is predictable; use SecureRandom for security-sensitive values.")
+      report(expression, "$source is predictable. Use SecureRandom for security-sensitive values.")
     }
   }
 
@@ -79,7 +81,7 @@ class InsecureRandomForSecurity(config: Config) :
     ) {
       report(
           expression,
-          "Random.Default is predictable; use SecureRandom for security-sensitive values.",
+          "Random.Default is predictable. Use SecureRandom for security-sensitive values.",
       )
     }
   }
@@ -87,9 +89,9 @@ class InsecureRandomForSecurity(config: Config) :
   private fun constantSeedProblem(call: KtCallExpression): String? =
       when {
         call.calleeName == SECURE_RANDOM && call.argument(0)?.isLiteralBytes() == true ->
-            "This SecureRandom has a constant seed; use the default seed."
+            "This SecureRandom has a constant seed. Use the default seed."
         call.calleeName == "setSeed" && isSecureRandomReceiver(call) && isConstantSeed(call) ->
-            "A constant or time-based seed makes SecureRandom predictable; do not call setSeed."
+            "A constant or time-based seed makes SecureRandom predictable. Do not call setSeed."
         else -> null
       }
 

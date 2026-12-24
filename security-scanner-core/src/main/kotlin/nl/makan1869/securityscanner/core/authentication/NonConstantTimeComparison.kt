@@ -19,13 +19,14 @@ import org.jetbrains.kotlin.psi.KtExpression
 /**
  * Reports comparisons of a MAC or digest value with `==`, `!=`, `equals`, `contentEquals` or
  * `Arrays.equals`. These comparisons stop at the first different byte. An attacker can measure the
- * time and learn the correct value byte by byte. The rule reports a comparison when one operand is
- * computed in the same function from a MAC or digest (`Mac.doFinal`, `MessageDigest.digest`,
- * `HmacUtils`, `Hashing.hmacSha256`, or an encoding of these through a local `val`). It also
- * reports an operand with a name such as `signature`, `hmac`, `digest` or `expectedSig` when the
- * function computes a MAC or digest. Comparisons of passwords and tokens without a MAC in the
- * function are not reported. Read the OWASP Cryptographic Storage Cheat Sheet. Use
- * `MessageDigest.isEqual`.
+ * time and learn the correct value byte by byte.
+ *
+ * The rule reports a comparison when the same function computes one operand from a MAC or digest.
+ * Examples are `Mac.doFinal`, `MessageDigest.digest`, `HmacUtils`, `Hashing.hmacSha256`, or an
+ * encoding of these through a local `val`. The rule also reports an operand with a name such as
+ * `signature`, `hmac`, `digest` or `expectedSig` when the function computes a MAC or digest. The
+ * rule does not report comparisons of passwords and tokens when the function has no MAC. Read the
+ * OWASP Cryptographic Storage Cheat Sheet. Use `MessageDigest.isEqual`.
  *
  * Noncompliant:
  * ```kotlin
@@ -45,7 +46,7 @@ class NonConstantTimeComparison(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "MAC and digest values should be compared in constant time.",
+        "Compare MAC and digest values in constant time.",
     ) {
 
   override fun visitBinaryExpression(expression: KtBinaryExpression) {
@@ -79,7 +80,7 @@ class NonConstantTimeComparison(config: Config) :
     if (operands.none { it.isTrivial() } && operands.any { values.isMacValue(it) }) {
       report(
           reported,
-          "A MAC or digest is compared in variable time. " +
+          "The code compares a MAC or digest in variable time. " +
               "Use MessageDigest.isEqual(..) to compare it in constant time.",
       )
     }

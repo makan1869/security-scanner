@@ -9,8 +9,8 @@ import org.jetbrains.kotlin.psi.KtAnnotationEntry
 /**
  * Reports `@TestSecurity` (from `quarkus-test-security`) outside test sources. The annotation
  * replaces the authenticated identity and bypasses authentication and authorization, so it must
- * never ship in production code. The default configuration excludes test source sets, so only
- * production code is analysed.
+ * never ship in production code. The default configuration excludes test source sets, so the rule
+ * analyzes only production code.
  *
  * Noncompliant:
  * ```kotlin
@@ -30,7 +30,7 @@ class TestSecurityInProductionCode(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "@TestSecurity must not be used in production code.",
+        "Do not use @TestSecurity in production code.",
     ) {
 
   override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
@@ -38,7 +38,7 @@ class TestSecurityInProductionCode(config: Config) :
     if (annotationEntry.shortName?.asString() == "TestSecurity" && !annotationEntry.isInImport()) {
       report(
           annotationEntry,
-          "@TestSecurity disables authentication; remove it from production code and use it " +
+          "@TestSecurity disables authentication. Remove it from production code. Use it " +
               "in test sources only.",
       )
     }

@@ -21,13 +21,14 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
- * Reports CORS headers that are set by hand and allow every origin. The rule reports
+ * Reports CORS headers that the code sets by hand and that allow every origin. The rule reports
  * `Access-Control-Allow-Origin` with the value `"*"` or `"null"`. It also reports a value that is
  * the `Origin` header of the same request, because this allows every origin too. The message is
- * stronger when the same function sets `Access-Control-Allow-Credentials` to `"true"`. Compare the
- * origin with a fixed list of trusted origins. Set the header only when the origin is in the list.
- * The Spring `CorsConfiguration` API is covered by the Spring rule `CorsAllowsAnyOrigin`. See the
- * OWASP CORS Security Cheat Sheet.
+ * stronger when the same function sets `Access-Control-Allow-Credentials` to `"true"`.
+ *
+ * Compare the origin with a fixed list of trusted origins. Set the header only when the origin is
+ * in the list. The Spring rule `CorsAllowsAnyOrigin` covers the Spring `CorsConfiguration` API. See
+ * the OWASP CORS Security Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -46,7 +47,7 @@ class PermissiveCorsHeader(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "CORS headers must not allow every origin.",
+        "Do not let CORS headers allow every origin.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -84,7 +85,7 @@ class PermissiveCorsHeader(config: Config) :
     report(
         element,
         if (credentials) {
-          "$base The function also allows credentials. Any website can then read private " +
+          "$base The function also allows credentials. Then any website can read private " +
               "responses. Compare the origin with a list of trusted origins."
         } else {
           "$base Compare the origin with a list of trusted origins."

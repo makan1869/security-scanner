@@ -13,12 +13,14 @@ import nl.makan1869.securityscanner.psi.failsOpen
 import org.jetbrains.kotlin.psi.KtCatchClause
 
 /**
- * Reports `catch` blocks that swallow a JDK or third-party security failure and carry on: the block
+ * Reports `catch` blocks that swallow a JDK or third-party security failure and carry on. The block
  * is empty, only logs, returns `true`, or continues the servlet filter chain (`chain.doFilter`).
- * Failing open turns a verification error into granted access. Rethrow, return a denial or send an
- * error status instead. Covers `SecurityException`, `GeneralSecurityException`,
- * `CertificateException`, `SSLException` and the jjwt, auth0 and Nimbus JOSE exceptions; Spring
- * Security exceptions are covered by the `FailOpenSecurityCheck` rule of the Spring rule set.
+ * Failing open turns a verification error into granted access.
+ *
+ * Rethrow the exception. Alternatively, return a denial or send an error status. The rule covers
+ * `SecurityException`, `GeneralSecurityException`, `CertificateException`, `SSLException` and the
+ * jjwt, auth0 and Nimbus JOSE exceptions. The `FailOpenSecurityCheck` rule of the Spring rule set
+ * covers Spring Security exceptions.
  *
  * Noncompliant:
  * ```kotlin
@@ -44,7 +46,7 @@ class FailOpenSecurityCheck(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A10,
-        "Security failures should not be swallowed; fail closed.",
+        "Do not swallow security failures. Fail closed.",
     ) {
 
   @Configuration("simple names of exception types that signal a failed security check")

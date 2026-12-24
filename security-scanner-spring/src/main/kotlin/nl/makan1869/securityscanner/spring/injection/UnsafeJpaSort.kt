@@ -46,11 +46,13 @@ class UnsafeJpaSort(config: Config) :
     val userInput = expression.userInputParameterNames()
     val message =
         if (dynamic.any { it.referencesAny(userInput) }) {
-          "JpaSort.unsafe is called with request input, allowing SQL/JPQL injection into ORDER BY; " +
-              "use Sort.by with an allow-list of properties."
+          "The code calls JpaSort.unsafe with request input. " +
+              "This allows SQL/JPQL injection into ORDER BY. " +
+              "Use Sort.by with an allow-list of properties."
         } else {
-          "JpaSort.unsafe skips property validation; make sure the properties are constants or " +
-              "use Sort.by with an allow-list."
+          "JpaSort.unsafe skips property validation. " +
+              "Make sure that the properties are constants. " +
+              "Alternatively, use Sort.by with an allow-list."
         }
     report(expression, message)
   }

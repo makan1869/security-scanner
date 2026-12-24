@@ -24,11 +24,12 @@ import org.jetbrains.kotlin.psi.KtExpression
  *
  * MongoDB: `Document.parse`, `BsonDocument.parse` and `BasicDBObject.parse` parse a JSON string.
  * `Filters.where` runs JavaScript on the server. `Filters.regex` can cause regex injection and
- * ReDoS. Elasticsearch: `QueryBuilders.wrapperQuery` and `wrapper` (when the file imports
- * `co.elastic` or `org.elasticsearch`) accept a raw JSON query. A constant string is safe. A
- * pattern wrapped in `Pattern.quote(...)` is safe. Pass values as parameters with the query
- * builders, as the OWASP NoSQL Security cheat sheet says. The Spring rule set covers the Spring
- * Data APIs.
+ * ReDoS.
+ *
+ * Elasticsearch: `QueryBuilders.wrapperQuery` and `wrapper` (when the file imports `co.elastic` or
+ * `org.elasticsearch`) accept a raw JSON query. A constant string is safe. A pattern wrapped in
+ * `Pattern.quote(...)` is safe. Pass values as parameters with the query builders. See the OWASP
+ * NoSQL Security cheat sheet. The Spring rule set covers the Spring Data APIs.
  *
  * Noncompliant:
  * ```kotlin
@@ -49,7 +50,7 @@ class NoSqlInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "NoSQL queries should not be built from dynamic strings.",
+        "Do not build NoSQL queries from dynamic strings.",
     ) {
 
   @Configuration("receivers of 'parse' that turn a JSON string into a MongoDB document")
@@ -75,7 +76,7 @@ class NoSqlInjection(config: Config) :
     if (store != null && expression.hasDynamicQuery(name)) {
       report(
           expression,
-          "'$name' receives a $store query built from dynamic values; this allows NoSQL " +
+          "'$name' receives a $store query built from dynamic values. This allows NoSQL " +
               "injection. Use query builders. Pass values as parameters. Quote regex patterns.",
       )
     }
@@ -88,7 +89,7 @@ class NoSqlInjection(config: Config) :
     return parts != null && (name != "regex" || parts.dynamic.any { !it.isCallTo(quotes) })
   }
 
-  // `x` for `x.toByteArray()`; the expression itself otherwise.
+  // `x` for `x.toByteArray()`. Otherwise, the expression itself.
   private fun KtExpression.withoutByteConversion(): KtExpression {
     val call = (this as? KtDotQualifiedExpression)?.selectorExpression as? KtCallExpression
     return if (selectorName in BYTE_CONVERSIONS && call?.valueArguments?.isEmpty() == true) {

@@ -16,13 +16,15 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCatchClause
 
 /**
- * Reports `catch` blocks that swallow a Spring Security failure and carry on: the block is empty,
+ * Reports `catch` blocks that swallow a Spring Security failure and carry on. The block is empty,
  * only logs, returns `true`, or continues the filter chain (`chain.doFilter(...)` or the WebFlux
  * `chain.filter(exchange)`). Failing open turns an authentication error into granted access.
- * Rethrow, return a denial, send an error status, call the `AuthenticationEntryPoint` (`commence`)
- * or `SecurityContextHolder.clearContext()` instead. Covers `AuthenticationException`,
- * `AccessDeniedException`, `BadCredentialsException` and `InvalidBearerTokenException`; JDK and
- * third-party exceptions are covered by the `FailOpenSecurityCheck` rule of the core rule set.
+ *
+ * Rethrow the exception. Alternatively, return a denial, send an error status, call the
+ * `AuthenticationEntryPoint` (`commence`) or call `SecurityContextHolder.clearContext()`. The rule
+ * covers `AuthenticationException`, `AccessDeniedException`, `BadCredentialsException` and
+ * `InvalidBearerTokenException`. The `FailOpenSecurityCheck` rule of the core rule set covers JDK
+ * and third-party exceptions.
  *
  * Noncompliant:
  * ```kotlin
@@ -48,7 +50,7 @@ class FailOpenSecurityCheck(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A10,
-        "Security failures should not be swallowed; fail closed.",
+        "Do not swallow security failures. Fail closed.",
     ) {
 
   @Configuration("simple names of exception types that signal a failed security check")

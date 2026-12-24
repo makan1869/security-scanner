@@ -13,9 +13,11 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * Routes handler, GraphQL operation or WebSocket message handler. The rule examines `Regex(x)`,
  * `x.toRegex()`, `Pattern.compile(x)`, `Pattern.matches(x, ..)` and `text.matches(x)` on a
  * `String`. An attacker can send a pattern with catastrophic backtracking (ReDoS) and use all CPU
- * time. The pattern can also expose data. Match the input as text with `Regex.escape(x)`,
- * `Pattern.quote(x)` or `RegexOption.LITERAL`. Do not report user input that is the subject of a
- * match. See the OWASP Denial of Service Cheat Sheet.
+ * time. The pattern can also expose data.
+ *
+ * Match the input as text with `Regex.escape(x)`, `Pattern.quote(x)` or `RegexOption.LITERAL`. The
+ * rule does not report user input that is the subject of a match. See the OWASP Denial of Service
+ * Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -33,7 +35,7 @@ class RegexInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "Regular expression patterns should not come from user input.",
+        "Do not take regular expression patterns from user input.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -43,8 +45,10 @@ class RegexInjection(config: Config) :
     if (pattern.isUnescapedUserPattern(userInput::isTainted)) {
       report(
           expression,
-          "A regular expression is built from user input, which allows denial of service (ReDoS). " +
-              "Escape the value with Regex.escape or Pattern.quote, or use RegexOption.LITERAL.",
+          "The code builds a regular expression from user input. " +
+              "This allows denial of service (ReDoS). " +
+              "Escape the value with Regex.escape or Pattern.quote. " +
+              "Alternatively, use RegexOption.LITERAL.",
       )
     }
   }

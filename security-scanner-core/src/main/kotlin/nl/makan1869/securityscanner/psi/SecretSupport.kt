@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 // Helpers shared by the secret, token, session and cookie rules.
 
-/** The named function that contains this element, or `null` for e.g. property initializers. */
+/** The named function that contains this element, or `null` for a property initializer. */
 @InternalSecurityScannerApi
 val KtElement.enclosingFunction: KtNamedFunction?
   get() = getParentOfType<KtNamedFunction>(strict = true)
@@ -27,8 +27,8 @@ fun KtFile.importsFrom(vararg prefixes: String): Boolean = importDirectives.any 
 }
 
 /**
- * The value of an integer expression made of literals, `-`, `+` and `*` (e.g. `60 * 60 * 24`), or
- * `null` when the expression is anything else.
+ * The value of an integer expression made of literals, `-`, `+` and `*` (for example `60 * 60 *
+ * 24`), or `null` when the expression is anything else.
  */
 @InternalSecurityScannerApi
 fun KtExpression.constantLongValue(): Long? =

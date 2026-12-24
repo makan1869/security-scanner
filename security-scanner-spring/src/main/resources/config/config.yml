@@ -5,6 +5,8 @@ security-scanner-spring:
     active: true
   CsrfProtectionDisabled:
     active: true
+  InsecureOAuth2RedirectUri:
+    active: true
   OpenRedirect:
     active: true
   PathTraversal:
@@ -40,6 +42,10 @@ security-scanner-spring:
   WeakPasswordEncoder:
     active: true
     minimumBcryptStrength: 10
+    minimumPbkdf2Iterations: 600000
+    minimumArgon2Memory: 19456
+    minimumArgon2Iterations: 2
+    minimumScryptCpuCost: 65536
   # A05 Injection
   LdapInjection:
     active: true
@@ -134,12 +140,18 @@ security-scanner-spring:
       - 'MultipartFile'
       - 'MultiValueMap'
   # A07 Authentication Failures
+  DeprecatedOAuth2Grant:
+    active: true
   HardcodedInMemoryUser:
     active: true
     excludes: ['**/test/**', '**/testFixtures/**']
   HardcodedRememberMeKey:
     active: true
+  InsecureSessionConfiguration:
+    active: true
   SessionFixationProtectionDisabled:
+    active: true
+  UserEnumerationEnabled:
     active: true
   # A08 Software or Data Integrity Failures
   MassAssignment:

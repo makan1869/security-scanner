@@ -5,14 +5,18 @@ import dev.detekt.api.RuleSetId
 import dev.detekt.api.RuleSetProvider
 import nl.makan1869.securityscanner.spring.accesscontrol.CorsAllowsAnyOrigin
 import nl.makan1869.securityscanner.spring.accesscontrol.CsrfProtectionDisabled
+import nl.makan1869.securityscanner.spring.accesscontrol.InsecureOAuth2RedirectUri
 import nl.makan1869.securityscanner.spring.accesscontrol.OpenRedirect
 import nl.makan1869.securityscanner.spring.accesscontrol.PathTraversal
 import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnAnyRequest
 import nl.makan1869.securityscanner.spring.accesscontrol.ShellCommandWithoutAvailability
 import nl.makan1869.securityscanner.spring.accesscontrol.UnprotectedRepositoryRestResource
+import nl.makan1869.securityscanner.spring.authentication.DeprecatedOAuth2Grant
 import nl.makan1869.securityscanner.spring.authentication.HardcodedInMemoryUser
 import nl.makan1869.securityscanner.spring.authentication.HardcodedRememberMeKey
+import nl.makan1869.securityscanner.spring.authentication.InsecureSessionConfiguration
 import nl.makan1869.securityscanner.spring.authentication.SessionFixationProtectionDisabled
+import nl.makan1869.securityscanner.spring.authentication.UserEnumerationEnabled
 import nl.makan1869.securityscanner.spring.cryptography.HardcodedSecret
 import nl.makan1869.securityscanner.spring.cryptography.WeakCipher
 import nl.makan1869.securityscanner.spring.cryptography.WeakHashAlgorithm
@@ -51,6 +55,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               // A01 Broken Access Control
               ::CorsAllowsAnyOrigin,
               ::CsrfProtectionDisabled,
+              ::InsecureOAuth2RedirectUri,
               ::OpenRedirect,
               ::PathTraversal,
               ::PermitAllOnAnyRequest,
@@ -78,9 +83,12 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               // A06 Insecure Design
               ::MissingRequestBodyValidation,
               // A07 Authentication Failures
+              ::DeprecatedOAuth2Grant,
               ::HardcodedInMemoryUser,
               ::HardcodedRememberMeKey,
+              ::InsecureSessionConfiguration,
               ::SessionFixationProtectionDisabled,
+              ::UserEnumerationEnabled,
               // A08 Software or Data Integrity Failures
               ::MassAssignment,
               ::UnsafeDeserialization,

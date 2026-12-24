@@ -92,4 +92,42 @@ class WeakPasswordEncoderTest {
             .trimIndent()
     assertThat(count(code)).isZero()
   }
+
+  @Test
+  fun `reports weak adaptive encoder parameters`() {
+    val code =
+        """
+        val a = Pbkdf2PasswordEncoder("", 16, 1000, 256)
+        val b = Argon2PasswordEncoder(16, 32, 1, 1024, 3)
+        val c = Argon2PasswordEncoder(16, 32, 1, 19456, 1)
+        val d = SCryptPasswordEncoder(16384, 8, 1, 32, 64)
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(4)
+  }
+
+  @Test
+  fun `does not report strong or non literal adaptive encoder parameters`() {
+    val code =
+        """
+        val a = Pbkdf2PasswordEncoder("", 16, 600_000, 256)
+        val b = Argon2PasswordEncoder(16, 32, 1, 19456, 2)
+        val c = SCryptPasswordEncoder(65536, 8, 1, 32, 64)
+        val d = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8()
+        val e = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()
+        val f = Pbkdf2PasswordEncoder("", 16, iterations, 256)
+        val g = Pbkdf2PasswordEncoder("secret", 1000, 256)
+        val h = SCryptPasswordEncoder()
+        val i = Pbkdf2PasswordEncoder("", 16, iterations = 10, hashWidth = 256)
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `uses the configured adaptive thresholds`() {
+    val strict = WeakPasswordEncoder(TestConfig("minimumPbkdf2Iterations" to 1_000_000))
+    val code = """val a = Pbkdf2PasswordEncoder("", 16, 600000, 256)"""
+    assertThat(strict.lint(code, compile = false)).hasSize(1)
+  }
 }

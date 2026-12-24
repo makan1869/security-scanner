@@ -2,13 +2,14 @@
 
 # security-scanner-spring rules
 
-Rule set `security-scanner-spring` with 32 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-spring` with 36 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
 - A01:2025 Broken Access Control
   - [CorsAllowsAnyOrigin](#corsallowsanyorigin)
   - [CsrfProtectionDisabled](#csrfprotectiondisabled)
+  - [InsecureOAuth2RedirectUri](#insecureoauth2redirecturi)
   - [OpenRedirect](#openredirect)
   - [PathTraversal](#pathtraversal)
   - [PermitAllOnAnyRequest](#permitallonanyrequest)
@@ -36,9 +37,12 @@ Rule set `security-scanner-spring` with 32 rules, all active by default. For ins
 - A06:2025 Insecure Design
   - [MissingRequestBodyValidation](#missingrequestbodyvalidation)
 - A07:2025 Authentication Failures
+  - [DeprecatedOAuth2Grant](#deprecatedoauth2grant)
   - [HardcodedInMemoryUser](#hardcodedinmemoryuser)
   - [HardcodedRememberMeKey](#hardcodedremembermekey)
+  - [InsecureSessionConfiguration](#insecuresessionconfiguration)
   - [SessionFixationProtectionDisabled](#sessionfixationprotectiondisabled)
+  - [UserEnumerationEnabled](#userenumerationenabled)
 - A08:2025 Software or Data Integrity Failures
   - [MassAssignment](#massassignment)
   - [UnsafeDeserialization](#unsafedeserialization)
@@ -111,6 +115,33 @@ http.csrf { it.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()
 | `active` | `true` | Whether the rule is enabled. |
 
 Source: [`CsrfProtectionDisabled.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/CsrfProtectionDisabled.kt)
+
+### InsecureOAuth2RedirectUri
+
+**OAuth2 redirect URIs must be exact HTTPS URIs.**
+
+Reports OAuth2 redirect URIs that are not exact HTTPS URIs. An attacker can use a wildcard or an HTTP redirect URI to steal authorization codes and tokens. The rule examines literal arguments of `redirectUri(..)`, `postLogoutRedirectUri(..)` and `redirectUris.add(..)`. It also examines `add(..)` inside a `redirectUris { }` lambda. It reports a URI that contains `*` or starts with `http://`. The hosts `localhost`, `127.0.0.1` and `[::1]` are allowed. See the OWASP OAuth 2.0 Protocol Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+RegisteredClient.withId("a").redirectUri("https://app*.example.com/callback")
+RegisteredClient.withId("b").redirectUri("http://app.example.com/callback")
+RegisteredClient.withId("c").redirectUris { it.add("http://app.example.com/cb") }
+```
+
+**Compliant**
+
+```kotlin
+RegisteredClient.withId("a").redirectUri("https://app.example.com/callback")
+RegisteredClient.withId("b").redirectUri("http://localhost:8080/callback")
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`InsecureOAuth2RedirectUri.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/InsecureOAuth2RedirectUri.kt)
 
 ### OpenRedirect
 
@@ -309,13 +340,23 @@ Source: [`ActuatorEndpointsPubliclyExposed.kt`](../../security-scanner-spring/sr
 
 **Cookies should be created with the Secure and HttpOnly attributes.**
 
-Reports Spring cookies explicitly created without the `Secure` or `HttpOnly` attribute: the `ResponseCookie` builder calls `.secure(false)` and `.httpOnly(false)`, and Spring Session's `DefaultCookieSerializer` (`setUseSecureCookie(false)`, `useSecureCookie = false`, `setUseHttpOnlyCookie(false)`, `useHttpOnlyCookie = false`). The SPA-oriented `CookieCsrfTokenRepository.withHttpOnlyFalse()` is not reported. Servlet `Cookie` setters are covered by the `InsecureCookie` rule of the core rule set.
+Reports Spring cookies that miss the `Secure` or `HttpOnly` attribute.
+
+The rule reports an explicit `.secure(false)` or `.httpOnly(false)` on a `ResponseCookie` builder. It reports `setUseSecureCookie(false)`, `useSecureCookie = false`, `setUseHttpOnlyCookie(false)` and `useHttpOnlyCookie = false` on Spring Session's `DefaultCookieSerializer`.
+
+The rule also reports a `ResponseCookie.from(..)` chain with `sameSite("None")` and without `secure(true)`. Browsers reject such a cookie. It reports a `DefaultCookieSerializer` that sets `SameSite=None` in a function that does not enable `useSecureCookie`.
+
+`ResponseCookie` sets neither attribute by default. The rule reports a chain when the literal cookie name contains `sess`, `sid`, `auth`, `token`, `jwt` or `remember`, and the chain sets neither `secure(true)` nor `httpOnly(true)`. It reports each missing attribute once for each chain. See the OWASP Session Management Cheat Sheet.
+
+The rule does not report `CookieCsrfTokenRepository.withHttpOnlyFalse()`. The `InsecureCookie` rule of the core rule set covers servlet `Cookie` setters.
 
 **Noncompliant**
 
 ```kotlin
 ResponseCookie.from("session", id).secure(false).build()
 ResponseCookie.from("session", id).httpOnly(false).build()
+ResponseCookie.from("other", id).sameSite("None").build()
+ResponseCookie.from("auth_token", token).path("/").build()
 serializer.setUseSecureCookie(false)
 serializer.useHttpOnlyCookie = false
 ```
@@ -324,6 +365,7 @@ serializer.useHttpOnlyCookie = false
 
 ```kotlin
 ResponseCookie.from("session", id).secure(true).httpOnly(true).build()
+ResponseCookie.from("other", id).sameSite("None").secure(true).build()
 ```
 
 | Option | Default | Description |
@@ -507,7 +549,9 @@ Source: [`WeakHashAlgorithm.kt`](../../security-scanner-spring/src/main/kotlin/n
 
 **Password encoders must be strong, adaptive hashes.**
 
-Reports Spring Security password encoders that do not protect stored passwords: plain text (`NoOpPasswordEncoder`, `{noop}`), fast unsalted or legacy digests (`StandardPasswordEncoder`, `Md4PasswordEncoder`, `MessageDigestPasswordEncoder`, `LdapShaPasswordEncoder` and the matching `DelegatingPasswordEncoder` ids), `User.withDefaultPasswordEncoder()`, and a `BCryptPasswordEncoder` with a literal strength below `minimumBcryptStrength`.
+Reports Spring Security password encoders that do not protect stored passwords. These are plain text (`NoOpPasswordEncoder`, `{noop}`), fast or legacy digests (`StandardPasswordEncoder`, `Md4PasswordEncoder`, `MessageDigestPasswordEncoder`, `LdapShaPasswordEncoder` and the matching `DelegatingPasswordEncoder` ids) and `User.withDefaultPasswordEncoder()`.
+
+The rule also reports weak work factors in integer literals. A `BCryptPasswordEncoder` strength below `minimumBcryptStrength` is reported. The rule checks `Pbkdf2PasswordEncoder(secret, saltLength, iterations, algorithm)` against `minimumPbkdf2Iterations`. It checks `Argon2PasswordEncoder(saltLength, hashLength, parallelism, memory, iterations)` against `minimumArgon2Memory` (KiB) and `minimumArgon2Iterations`. It checks `SCryptPasswordEncoder(cpuCost, memoryCost, parallelization, keyLength, saltLength)` against `minimumScryptCpuCost`. The rule only checks calls that have all positional arguments. It does not report the `defaultsForSpringSecurity` factory methods. See the OWASP Password Storage Cheat Sheet for the recommended work factors.
 
 **Noncompliant**
 
@@ -515,6 +559,7 @@ Reports Spring Security password encoders that do not protect stored passwords: 
 fun encoder(): PasswordEncoder = NoOpPasswordEncoder.getInstance()
 fun legacy(): PasswordEncoder = StandardPasswordEncoder("secret")
 fun weakBcrypt(): PasswordEncoder = BCryptPasswordEncoder(4)
+fun weakPbkdf2(): PasswordEncoder = Pbkdf2PasswordEncoder("", 16, 1000, 256)
 val stored = "{noop}changeme"
 ```
 
@@ -523,12 +568,17 @@ val stored = "{noop}changeme"
 ```kotlin
 fun encoder(): PasswordEncoder = BCryptPasswordEncoder()
 fun delegating(): PasswordEncoder = PasswordEncoderFactories.createDelegatingPasswordEncoder()
+fun argon(): PasswordEncoder = Argon2PasswordEncoder(16, 32, 1, 19456, 2)
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `active` | `true` | Whether the rule is enabled. |
-| `minimumBcryptStrength` | `10` | Minimum accepted literal BCrypt strength (log rounds). |
+| `minimumBcryptStrength` | `10` | Minimum BCrypt strength (log rounds) in a literal. |
+| `minimumPbkdf2Iterations` | `600000` | Minimum PBKDF2 iteration count in a literal. |
+| `minimumArgon2Memory` | `19456` | Minimum Argon2 memory cost in a literal, in KiB. |
+| `minimumArgon2Iterations` | `2` | Minimum Argon2 iteration count in a literal. |
+| `minimumScryptCpuCost` | `65536` | Minimum SCrypt CPU cost (N) in a literal. |
 
 Source: [`WeakPasswordEncoder.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/cryptography/WeakPasswordEncoder.kt)
 
@@ -806,6 +856,37 @@ Source: [`MissingRequestBodyValidation.kt`](../../security-scanner-spring/src/ma
 
 [OWASP Top 10 page](https://owasp.org/Top10/2025/A07_2025-Authentication_Failures/)
 
+### DeprecatedOAuth2Grant
+
+**OAuth2 password and implicit grants must not be used.**
+
+Reports the OAuth2 grant types `password` and `implicit`. The OAuth 2.0 Security Best Current Practice and OAuth 2.1 remove both grants. The password grant gives user credentials to the client. The implicit grant puts access tokens in the browser URL.
+
+The rule reports `AuthorizationGrantType.PASSWORD` and `AuthorizationGrantType.IMPLICIT`. It reports the literal strings `"password"` and `"implicit"` in `authorizationGrantType(..)`, `AuthorizationGrantType(..)` and `authorizedGrantTypes(..)`. Use the authorization code grant with PKCE instead. See the OWASP OAuth 2.0 Protocol Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+val registration = ClientRegistration.withRegistrationId("a")
+    .authorizationGrantType(AuthorizationGrantType.PASSWORD)
+    .build()
+val client = RegisteredClient.withId("b").authorizationGrantType(AuthorizationGrantType.IMPLICIT)
+```
+
+**Compliant**
+
+```kotlin
+val registration = ClientRegistration.withRegistrationId("a")
+    .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+    .build()
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`DeprecatedOAuth2Grant.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/DeprecatedOAuth2Grant.kt)
+
 ### HardcodedInMemoryUser
 
 **Users should not be defined with hard-coded passwords.**
@@ -860,6 +941,38 @@ http.rememberMe { it.key(properties.rememberMeKey) }
 
 Source: [`HardcodedRememberMeKey.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/HardcodedRememberMeKey.kt)
 
+### InsecureSessionConfiguration
+
+**Session management settings must not weaken session security.**
+
+Reports Spring Security session settings that weaken session management.
+
+The rule reports a logout that keeps the HTTP session (`invalidateHttpSession(false)`) or the authentication (`clearAuthentication(false)`). Then the session stays valid after logout. The rule reports `enableSessionUrlRewriting(true)`. This setting puts the session id in URLs. Logs, referrers and browser history can then leak the id. The rule reports `useSecureCookie(false)` on a remember-me configuration. Use the defaults for these settings. See the OWASP Session Management Cheat Sheet.
+
+Property assignments of `useSecureCookie` are reported by the `InsecureCookie` rule.
+
+**Noncompliant**
+
+```kotlin
+http.logout { it.invalidateHttpSession(false).clearAuthentication(false) }
+http { logout { invalidateHttpSession = false } }
+http.sessionManagement { it.enableSessionUrlRewriting(true) }
+http.rememberMe { it.useSecureCookie(false) }
+```
+
+**Compliant**
+
+```kotlin
+http.logout { it.invalidateHttpSession(true).clearAuthentication(true) }
+http.rememberMe { it.useSecureCookie(true) }
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`InsecureSessionConfiguration.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/InsecureSessionConfiguration.kt)
+
 ### SessionFixationProtectionDisabled
 
 **Session fixation protection should not be disabled.**
@@ -886,6 +999,31 @@ http.sessionManagement { it.sessionFixation { fixation -> fixation.changeSession
 | `active` | `true` | Whether the rule is enabled. |
 
 Source: [`SessionFixationProtectionDisabled.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/SessionFixationProtectionDisabled.kt)
+
+### UserEnumerationEnabled
+
+**Authentication providers must hide user-not-found exceptions.**
+
+Reports an authentication provider that reveals which user names exist. The setting `hideUserNotFoundExceptions` of `DaoAuthenticationProvider` and `AbstractUserDetailsAuthenticationProvider` is `true` by default. Then an unknown user and a wrong password give the same `BadCredentialsException`. If the setting is `false`, an attacker can find valid user names. Do not set it to `false`. Use one generic error message for all failed logins. See the OWASP Authentication Cheat Sheet and the Forgot Password Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+provider.setHideUserNotFoundExceptions(false)
+provider.isHideUserNotFoundExceptions = false
+```
+
+**Compliant**
+
+```kotlin
+provider.setHideUserNotFoundExceptions(true)
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`UserEnumerationEnabled.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/UserEnumerationEnabled.kt)
 
 ## A08:2025 Software or Data Integrity Failures
 

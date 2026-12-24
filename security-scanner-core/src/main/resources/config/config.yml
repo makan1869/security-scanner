@@ -18,8 +18,11 @@ security-scanner-core:
       - 'ksp'
       - 'classpath'
       - 'developmentOnly'
+    reportSnapshots: false
   InsecureDependencyRepository:
     active: true
+    reportMavenLocal: false
+    reportRemoteScripts: false
   # A04 Cryptographic Failures
   HardcodedSecret:
     active: true

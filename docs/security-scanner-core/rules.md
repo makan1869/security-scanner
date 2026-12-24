@@ -72,7 +72,15 @@ Source: [`InsecureCookie.kt`](../../security-scanner-core/src/main/kotlin/nl/mak
 
 **Dependencies should use a fixed version, not a dynamic one.**
 
-Reports Gradle dependencies declared with a dynamic version: `+`, `1.+`, `latest.release`, `latest.integration`, `latest.milestone` or a version range such as `[1.0,2.0)`. Dynamic versions make builds non-reproducible and let a malicious or broken new release enter the build without review. Pin an exact version and update it deliberately (use dependency locking or a version catalog).
+Reports Gradle dependencies with a dynamic version: `+`, `1.+`, `latest.release`, `latest.integration`, `latest.milestone` or a range such as `[1.0,2.0)`. A dynamic version makes the build not reproducible. A bad new release can enter the build without review. Use an exact version. Update it on purpose. Use dependency locking or a version catalog.
+
+The rule also checks plugin versions: `id("x") version "+"` and `.version("1.+")`. It checks resolution strategies: `force("g:a:+")`, `eachDependency { useVersion("+") }`, `useTarget("g:a:+")` and `substitute(...).using(module("g:a:+"))`.
+
+Option `reportSnapshots` also reports `-SNAPSHOT` versions in dependency coordinates.
+
+The rule never reports versions from a version catalog, a variable or a string template.
+
+See the OWASP Vulnerable Dependency Management and Software Supply Chain Security cheat sheets.
 
 **Noncompliant**
 
@@ -82,18 +90,22 @@ dependencies {
   testImplementation(platform("org.junit:junit-bom:latest.release"))
   implementation("com.example:lib") { version { strictly("[1.0,2.0)") } }
 }
+plugins { id("org.example.plugin") version "1.+" }
+configurations.all { resolutionStrategy { force("org.example:lib:+") } }
 ```
 
 **Compliant**
 
 ```kotlin
 dependencies { implementation("org.springframework.boot:spring-boot-starter-web:3.4.1") }
+plugins { id("org.example.plugin") version "1.2.3" }
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `active` | `true` | Whether the rule is enabled. |
 | `configurations` | `implementation`, `api`, `compileOnly`, `runtimeOnly`, `testImplementation`, `testRuntimeOnly`, `annotationProcessor`, `kapt`, `ksp`, `classpath`, `developmentOnly` | Names of the Gradle dependency configurations whose declarations are checked. |
+| `reportSnapshots` | `false` | Also report -SNAPSHOT versions in dependency coordinates. |
 
 Source: [`DynamicDependencyVersion.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/supplychain/DynamicDependencyVersion.kt)
 
@@ -101,24 +113,37 @@ Source: [`DynamicDependencyVersion.kt`](../../security-scanner-core/src/main/kot
 
 **Dependency repositories should be accessed over HTTPS.**
 
-Reports Gradle dependency repositories that are accessed over plain HTTP, or that explicitly allow an insecure protocol. Artifacts downloaded over HTTP can be tampered with by anyone on the network path (man-in-the-middle), which compromises the build. `http://localhost` and `http://127.0.0.1` are allowed.
+Reports Gradle dependency repositories that use plain HTTP or allow an insecure protocol. An attacker on the network path can change artifacts that Gradle downloads over HTTP. The URLs `http://localhost` and `http://127.0.0.1` are allowed. The rule also checks `buildscript { repositories { } }` and `pluginManagement { repositories { } }`.
+
+The rule reports `jcenter()` inside `repositories { }`. JCenter is sunset and read-only. Use `mavenCentral()` instead.
+
+The rule reports remote build scripts that use plain HTTP: `apply(from = "http://...")`, `apply(from = uri("http://..."))` and `apply { from("http://...") }`. Gradle runs these scripts with full build privileges.
+
+Option `reportMavenLocal` reports `mavenLocal()` inside `repositories { }`. The build then depends on the content of `~/.m2`. The rule does not report it inside `publishing { repositories { } }`.
+
+Option `reportRemoteScripts` reports each remote script from `apply(from = ...)`, also with HTTPS. Such a script is unpinned code that runs at build time.
+
+See the OWASP Software Supply Chain Security and Vulnerable Dependency Management cheat sheets.
 
 **Noncompliant**
 
 ```kotlin
 repositories {
+  jcenter()
   maven("http://repo.example.com/maven")
   maven {
     url = uri("http://repo.example.com/maven")
     isAllowInsecureProtocol = true
   }
 }
+apply(from = "http://example.com/build.gradle.kts")
 ```
 
 **Compliant**
 
 ```kotlin
 repositories {
+  mavenCentral()
   maven("https://repo.example.com/maven")
   maven("http://localhost:8081/repository")
 }
@@ -127,6 +152,8 @@ repositories {
 | Option | Default | Description |
 | --- | --- | --- |
 | `active` | `true` | Whether the rule is enabled. |
+| `reportMavenLocal` | `false` | Report mavenLocal() inside repositories blocks. Do not report it inside publishing. |
+| `reportRemoteScripts` | `false` | Report each remote script from apply(from = ...), also with HTTPS. |
 
 Source: [`InsecureDependencyRepository.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/supplychain/InsecureDependencyRepository.kt)
 

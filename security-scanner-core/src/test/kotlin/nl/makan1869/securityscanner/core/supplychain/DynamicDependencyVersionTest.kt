@@ -1,6 +1,7 @@
 package nl.makan1869.securityscanner.core.supplychain
 
 import dev.detekt.api.Config
+import dev.detekt.test.TestConfig
 import dev.detekt.test.lint
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test
 class DynamicDependencyVersionTest {
 
   private val rule = DynamicDependencyVersion(Config.empty)
+  private val snapshots = DynamicDependencyVersion(TestConfig("reportSnapshots" to true))
 
   @Test
   fun `reports plus and prefix versions`() {
@@ -121,5 +123,126 @@ class DynamicDependencyVersionTest {
         """
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports dynamic plugin versions`() {
+    val code =
+        """
+        fun build() {
+            plugins {
+                id("a.b") version "+"
+                id("c.d") version "1.+"
+                kotlin("jvm") version "latest.release"
+                id("e.f").version("[1.0,2.0)")
+                id("g.h") version "+" apply false
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(5)
+  }
+
+  @Test
+  fun `does not report fixed or catalog plugin versions`() {
+    val code =
+        """
+        fun build() {
+            plugins {
+                id("a.b") version "1.2.3"
+                id("c.d") version libs.versions.cd
+                id("e.f") version myVersion
+                alias(libs.plugins.x)
+            }
+            fun a() { id("a") version "+" }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports dynamic versions in resolution strategies`() {
+    val code =
+        """
+        fun build() {
+            configurations.all {
+                resolutionStrategy {
+                    force("org.example:lib:+")
+                    eachDependency { useVersion("1.+") }
+                    eachDependency { useTarget("org.example:lib:latest.release") }
+                }
+            }
+            configurations.all { resolutionStrategy.force("org.example:a:+") }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(4)
+  }
+
+  @Test
+  fun `reports dynamic substitution targets`() {
+    val code =
+        """
+        fun build() {
+            configurations.all {
+                resolutionStrategy.dependencySubstitution {
+                    substitute(module("org.example:old")).using(module("org.example:new:+"))
+                }
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report fixed resolution strategies`() {
+    val code =
+        """
+        fun build() {
+            configurations.all {
+                resolutionStrategy {
+                    force("org.example:lib:1.0")
+                    force(libs.example)
+                    eachDependency { useVersion("1.0") }
+                    eachDependency { useVersion(v) }
+                    dependencySubstitution { substitute(module("org.example:old:+")).using(project(":x")) }
+                }
+            }
+            fun a() { force("a:b:+"); useVersion("+") }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `does not report snapshots by default`() {
+    val code =
+        """
+        fun build() {
+            dependencies { implementation("org.example:lib:1.0-SNAPSHOT") }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports snapshots with the option`() {
+    val code =
+        """
+        fun build() {
+            dependencies {
+                implementation("org.example:lib:1.0-SNAPSHOT")
+                api(group = "a", name = "b", version = "2.0-SNAPSHOT")
+                implementation("org.example:lib:1.0")
+                implementation("org.example:lib:${'$'}v-SNAPSHOT")
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(snapshots.lint(code, compile = false)).hasSize(2)
   }
 }

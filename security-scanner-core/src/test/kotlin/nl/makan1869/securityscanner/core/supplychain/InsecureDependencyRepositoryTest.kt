@@ -1,6 +1,7 @@
 package nl.makan1869.securityscanner.core.supplychain
 
 import dev.detekt.api.Config
+import dev.detekt.test.TestConfig
 import dev.detekt.test.lint
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.Test
 class InsecureDependencyRepositoryTest {
 
   private val rule = InsecureDependencyRepository(Config.empty)
+  private val local = InsecureDependencyRepository(TestConfig("reportMavenLocal" to true))
+  private val remote = InsecureDependencyRepository(TestConfig("reportRemoteScripts" to true))
 
   @Test
   fun `reports maven with an http url`() {
@@ -105,5 +108,113 @@ class InsecureDependencyRepositoryTest {
         """
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports jcenter in repositories`() {
+    val code =
+        """
+        fun build() {
+            repositories {
+                jcenter()
+                mavenCentral()
+            }
+            buildscript { repositories { jcenter() } }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `does not report jcenter outside repositories`() {
+    val code =
+        """
+        fun a() { jcenter() }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `does not report mavenLocal by default`() {
+    val code =
+        """
+        fun build() {
+            repositories { mavenLocal() }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports mavenLocal with the option`() {
+    val code =
+        """
+        fun build() {
+            repositories { mavenLocal() }
+            publishing { repositories { mavenLocal() } }
+        }
+        """
+            .trimIndent()
+    assertThat(local.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports http remote scripts`() {
+    val code =
+        """
+        fun build() {
+            apply(from = "http://example.com/a.gradle.kts")
+            apply(from = uri("http://example.com/b.gradle.kts"))
+            apply { from("http://example.com/c.gradle.kts") }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
+
+  @Test
+  fun `does not report local or https scripts`() {
+    val code =
+        """
+        fun build() {
+            apply(from = "gradle/a.gradle.kts")
+            apply(from = "http://localhost:8080/a.kts")
+            apply(from = "https://example.com/a.kts")
+            apply(plugin = "java")
+            apply { plugin("java") }
+            val x = foo.apply { from("http://example.com/c") }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports https remote scripts with the option`() {
+    val code =
+        """
+        fun build() {
+            apply(from = "https://example.com/a.gradle.kts")
+            apply(from = "gradle/a.gradle.kts")
+        }
+        """
+            .trimIndent()
+    assertThat(remote.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports http in buildscript and pluginManagement`() {
+    val code =
+        """
+        fun build() {
+            buildscript { repositories { maven("http://repo.example.com") } }
+            pluginManagement { repositories { maven { url = uri("http://repo.example.com") } } }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
   }
 }

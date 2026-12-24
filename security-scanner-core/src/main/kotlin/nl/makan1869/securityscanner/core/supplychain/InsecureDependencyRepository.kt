@@ -1,11 +1,14 @@
 package nl.makan1869.securityscanner.core.supplychain
 
 import dev.detekt.api.Config
+import dev.detekt.api.Configuration
+import dev.detekt.api.config
 import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.argumentExpressions
 import nl.makan1869.securityscanner.psi.calleeName
+import nl.makan1869.securityscanner.psi.enclosingLambdaCall
 import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -15,28 +18,67 @@ import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
+import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
+private val URL_CALL_NAMES: Set<String> =
+    setOf("maven", "ivy", "uri", "URI", "create", "url", "setUrl")
+
+private fun KtExpression.scriptUrl(): String? =
+    when (val expression = unwrapParentheses()) {
+      is KtCallExpression ->
+          if (expression.calleeName in URL_CALL_NAMES) {
+            expression.argumentExpressions.firstOrNull()?.scriptUrl()
+          } else {
+            null
+          }
+      is KtStringTemplateExpression -> expression.entries.joinToString("") { it.text }
+      else -> null
+    }
+
+private fun KtCallExpression.isInsideCall(name: String): Boolean = parents.any {
+  (it as? KtCallExpression)?.calleeName == name
+}
+
 /**
- * Reports Gradle dependency repositories that are accessed over plain HTTP, or that explicitly
- * allow an insecure protocol. Artifacts downloaded over HTTP can be tampered with by anyone on the
- * network path (man-in-the-middle), which compromises the build. `http://localhost` and
- * `http://127.0.0.1` are allowed.
+ * Reports Gradle dependency repositories that use plain HTTP or allow an insecure protocol. An
+ * attacker on the network path can change artifacts that Gradle downloads over HTTP. The URLs
+ * `http://localhost` and `http://127.0.0.1` are allowed. The rule also checks `buildscript {
+ * repositories { } }` and `pluginManagement { repositories { } }`.
+ *
+ * The rule reports `jcenter()` inside `repositories { }`. JCenter is sunset and read-only. Use
+ * `mavenCentral()` instead.
+ *
+ * The rule reports remote build scripts that use plain HTTP: `apply(from = "http://...")`,
+ * `apply(from = uri("http://..."))` and `apply { from("http://...") }`. Gradle runs these scripts
+ * with full build privileges.
+ *
+ * Option `reportMavenLocal` reports `mavenLocal()` inside `repositories { }`. The build then
+ * depends on the content of `~/.m2`. The rule does not report it inside `publishing { repositories
+ * { } }`.
+ *
+ * Option `reportRemoteScripts` reports each remote script from `apply(from = ...)`, also with
+ * HTTPS. Such a script is unpinned code that runs at build time.
+ *
+ * See the OWASP Software Supply Chain Security and Vulnerable Dependency Management cheat sheets.
  *
  * Noncompliant:
  * ```kotlin
  * repositories {
+ *   jcenter()
  *   maven("http://repo.example.com/maven")
  *   maven {
  *     url = uri("http://repo.example.com/maven")
  *     isAllowInsecureProtocol = true
  *   }
  * }
+ * apply(from = "http://example.com/build.gradle.kts")
  * ```
  *
  * Compliant:
  * ```kotlin
  * repositories {
+ *   mavenCentral()
  *   maven("https://repo.example.com/maven")
  *   maven("http://localhost:8081/repository")
  * }
@@ -49,8 +91,18 @@ class InsecureDependencyRepository(config: Config) :
         "Dependency repositories should be accessed over HTTPS.",
     ) {
 
+  @Configuration(
+      "Report mavenLocal() inside repositories blocks. Do not report it inside publishing.",
+  )
+  private val reportMavenLocal: Boolean by config(false)
+
+  @Configuration("Report each remote script from apply(from = ...), also with HTTPS.")
+  private val reportRemoteScripts: Boolean by config(false)
+
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
+    checkRepositoryShortcuts(expression)
+    checkRemoteScript(expression)
     val name = expression.calleeName
     val inRepository = name in REPOSITORY_CALLS || isInsideRepository(expression)
     if (name == null || !inRepository) return
@@ -58,7 +110,7 @@ class InsecureDependencyRepository(config: Config) :
     if (url != null && url.isInsecureUrl()) {
       report(
           expression,
-          "Repository URL uses plain HTTP; use HTTPS so artifacts cannot be tampered with in transit.",
+          "The repository URL uses plain HTTP. Use HTTPS.",
       )
     }
     if (name == "setAllowInsecureProtocol" && expression.argumentExpressions.any { it.isTrue() }) {
@@ -84,10 +136,64 @@ class InsecureDependencyRepository(config: Config) :
     }
   }
 
+  private fun checkRepositoryShortcuts(call: KtCallExpression) {
+    when (call.calleeName) {
+      "jcenter" -> {
+        if (call.isInsideCall(REPOSITORIES)) {
+          report(call, "JCenter is sunset and read-only. Use mavenCentral() instead.")
+        }
+      }
+      "mavenLocal" -> {
+        val local =
+            reportMavenLocal && call.isInsideCall(REPOSITORIES) && !call.isInsideCall("publishing")
+        if (local) {
+          report(
+              call,
+              "mavenLocal() makes the build depend on the content of ~/.m2. " + "Remove it.",
+          )
+        }
+      }
+    }
+  }
+
+  private fun KtCallExpression.remoteScriptArgument(): KtExpression? {
+    val name = calleeName
+    if (name == "apply" && getQualifiedExpressionForSelector() == null) {
+      return valueArguments
+          .firstOrNull { it.getArgumentName()?.asName?.asString() == "from" }
+          ?.getArgumentExpression()
+    }
+    val applyCall = enclosingLambdaCall
+    val inApply =
+        name == "from" &&
+            applyCall?.calleeName == "apply" &&
+            applyCall.getQualifiedExpressionForSelector() == null
+    return if (inApply) argument(0) else null
+  }
+
+  private fun checkRemoteScript(call: KtCallExpression) {
+    val name = call.calleeName
+    val script = call.remoteScriptArgument() ?: return
+    val url = script.scriptUrl() ?: return
+    if (url.startsWith("http://", ignoreCase = true) && !LOCAL_URL.containsMatchIn(url)) {
+      report(
+          call,
+          "The build script is fetched over plain HTTP and then run. " +
+              "Use a local, reviewed script.",
+      )
+    } else if (reportRemoteScripts && url.startsWith("https://", ignoreCase = true)) {
+      report(
+          call,
+          "A remote build script is unpinned code that runs at build time. " +
+              "Put a reviewed copy in the repository.",
+      )
+    }
+  }
+
   private fun reportInsecureProtocol(element: KtExpression) {
     report(
         element,
-        "Repository allows an insecure protocol; remove allowInsecureProtocol and use HTTPS.",
+        "The repository allows an insecure protocol. Remove allowInsecureProtocol and use HTTPS.",
     )
   }
 
@@ -114,9 +220,10 @@ class InsecureDependencyRepository(config: Config) :
   }
 
   private companion object {
+    const val REPOSITORIES = "repositories"
     val REPOSITORY_CALLS: Set<String> = setOf("maven", "ivy")
-    val REPOSITORY_CONTAINERS: Set<String> = REPOSITORY_CALLS + "repositories"
-    val URL_CALLS: Set<String> = REPOSITORY_CALLS + setOf("uri", "URI", "create", "url", "setUrl")
+    val REPOSITORY_CONTAINERS: Set<String> = REPOSITORY_CALLS + REPOSITORIES
+    val URL_CALLS: Set<String> = URL_CALL_NAMES
     val INSECURE_PROTOCOL_PROPERTIES: Set<String> =
         setOf("isAllowInsecureProtocol", "allowInsecureProtocol")
     val LOCAL_URL =

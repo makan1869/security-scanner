@@ -81,4 +81,88 @@ class InsecureCookieTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `reports SameSite None without Secure`() {
+    val code =
+        """
+        fun a(cookie: Cookie) {
+            cookie.setAttribute("SameSite", "None")
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report SameSite None with Secure or other values`() {
+    val code =
+        """
+        fun a(cookie: Cookie, other: Cookie) {
+            cookie.setAttribute("SameSite", "None")
+            cookie.isSecure = true
+            other.setAttribute("SameSite", "Lax")
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports session cookie added without Secure and HttpOnly`() {
+    val code =
+        """
+        import jakarta.servlet.http.Cookie
+        fun a(response: HttpServletResponse) {
+            val c = Cookie("JSESSIONID", "x")
+            response.addCookie(c)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports session cookie missing only HttpOnly`() {
+    val code =
+        """
+        import jakarta.servlet.http.Cookie
+        fun a(response: HttpServletResponse) {
+            val c = Cookie("auth", "x")
+            c.isSecure = true
+            response.addCookie(c)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report configured, unrelated or unimported cookies`() {
+    val code =
+        """
+        import jakarta.servlet.http.Cookie
+        fun a(response: HttpServletResponse) {
+            val c = Cookie("session", "x").apply { isSecure = true; isHttpOnly = true }
+            response.addCookie(c)
+            val d = Cookie("theme", "dark")
+            response.addCookie(d)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `does not report session cookies without a servlet import`() {
+    val code =
+        """
+        fun a(response: HttpServletResponse) {
+            val c = Cookie("session", "x")
+            response.addCookie(c)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
 }

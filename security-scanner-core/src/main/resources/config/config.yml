@@ -101,6 +101,16 @@ security-scanner-core:
   # A07 Authentication Failures
   JwtSignatureNotVerified:
     active: true
+  JwtWeakClaims:
+    active: true
+    maxLeewaySeconds: 300
+  NonConstantTimeComparison:
+    active: true
+  SamlValidationDisabled:
+    active: true
+  SessionNeverExpires:
+    active: true
+    maximumSeconds: 86400
   # A08 Software or Data Integrity Failures
   UnsafeDeserialization:
     active: true

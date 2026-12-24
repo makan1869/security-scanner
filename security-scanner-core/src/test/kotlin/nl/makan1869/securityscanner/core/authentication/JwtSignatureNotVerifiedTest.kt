@@ -78,4 +78,35 @@ class JwtSignatureNotVerifiedTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `reports Nimbus parse with claims read and no verification`() {
+    val code =
+        """
+        fun a(token: String) = SignedJWT.parse(token).jwtClaimsSet.subject
+        fun b(token: String) = JWTParser.parse(token).getJWTClaimsSet()
+        fun c(token: String): String {
+            val jwt = SignedJWT.parse(token)
+            return jwt.payload.toString()
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
+
+  @Test
+  fun `does not report Nimbus parse that is verified`() {
+    val code =
+        """
+        fun a(token: String, verifier: JWSVerifier): Boolean {
+            val jwt = SignedJWT.parse(token)
+            return jwt.verify(verifier) && jwt.jwtClaimsSet.subject != null
+        }
+        fun b(token: String) = processor.process(SignedJWT.parse(token), null).subject
+        fun c(token: String) = SignedJWT.parse(token).header
+        fun d(token: String) = Other.parse(token).jwtClaimsSet
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
 }

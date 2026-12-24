@@ -2,7 +2,7 @@
 
 # security-scanner-core rules
 
-Rule set `security-scanner-core` with 21 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-core` with 25 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
@@ -17,6 +17,7 @@ Rule set `security-scanner-core` with 21 rules, all active by default. For insta
   - [TrustAllCertificates](#trustallcertificates)
   - [WeakCipher](#weakcipher)
   - [WeakHashAlgorithm](#weakhashalgorithm)
+  - [NonConstantTimeComparison](#nonconstanttimecomparison)
 - A05:2025 Injection
   - [CommandInjection](#commandinjection)
   - [ConstraintViolationTemplateInjection](#constraintviolationtemplateinjection)
@@ -29,6 +30,9 @@ Rule set `security-scanner-core` with 21 rules, all active by default. For insta
   - [XxeVulnerableXmlParser](#xxevulnerablexmlparser)
 - A07:2025 Authentication Failures
   - [JwtSignatureNotVerified](#jwtsignaturenotverified)
+  - [JwtWeakClaims](#jwtweakclaims)
+  - [SamlValidationDisabled](#samlvalidationdisabled)
+  - [SessionNeverExpires](#sessionneverexpires)
 - A08:2025 Software or Data Integrity Failures
   - [UnsafeDeserialization](#unsafedeserialization)
 - A09:2025 Security Logging and Alerting Failures
@@ -52,6 +56,7 @@ Reports servlet `Cookie`s (`jakarta.servlet.http` or `javax.servlet.http`) expli
 val cookie = Cookie("session", id)
 cookie.isSecure = false
 cookie.setHttpOnly(false)
+cookie.setAttribute("SameSite", "None")
 ```
 
 **Compliant**
@@ -170,13 +175,24 @@ Source: [`InsecureDependencyRepository.kt`](../../security-scanner-core/src/main
 
 **Secrets must not be hardcoded in source code.**
 
-Reports secrets committed to source: properties, variables and parameter defaults whose name suggests a credential and that are initialised with a string literal, and key builders fed with literal bytes (`Keys.hmacShaKeyFor`, `SecretKeySpec`). The secret value is never included in the message. Spring specifics (`@Value` defaults, `.password()` builders) are covered by the Spring rule of the same name.
+Reports secrets that are written in the source code. The rule examines these items:
+
+- Properties, variables and parameter defaults with a secret name and a string literal value.
+- Key builders with literal bytes (`Keys.hmacShaKeyFor`, `SecretKeySpec`).
+- String literals that contain a private key block.
+- String literals in a well-known token format (AWS, GitHub, Slack, Stripe, Google API keys).
+- Literal keystore or key passwords (`KeyStore.load`, `getKey`, `KeyManagerFactory.init`, `PBEKeySpec`).
+- Literal JWT HMAC secrets (auth0 `Algorithm.HMAC256`, Nimbus `MACSigner`, `MACVerifier`).
+
+The message never contains the secret value. Read the OWASP Secrets Management Cheat Sheet. Load secrets from the environment or from a secret store. The Spring rule of the same name covers `@Value` defaults and `.password()` builders.
 
 **Noncompliant**
 
 ```kotlin
 val apiKey = "sk-live-1234"
 val key = Keys.hmacShaKeyFor("my-secret-key-my-secret-key-123456".toByteArray())
+val store = keyStore.getKey("alias", "changeit".toCharArray())
+val algorithm = Algorithm.HMAC256("my-secret")
 ```
 
 **Compliant**
@@ -184,6 +200,7 @@ val key = Keys.hmacShaKeyFor("my-secret-key-my-secret-key-123456".toByteArray())
 ```kotlin
 val apiKey = System.getenv("API_KEY")
 const val PASSWORD_PARAM = "password"
+val algorithm = Algorithm.HMAC256(System.getenv("JWT_SECRET"))
 ```
 
 | Option | Default | Description |
@@ -310,6 +327,34 @@ val hash = Hashing.sha256().hashBytes(bytes)
 Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#weakhashalgorithm)
 
 Source: [`WeakHashAlgorithm.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/WeakHashAlgorithm.kt)
+
+### NonConstantTimeComparison
+
+**MAC and digest values should be compared in constant time.**
+
+Reports comparisons of a MAC or digest value with `==`, `!=`, `equals`, `contentEquals` or `Arrays.equals`. These comparisons stop at the first different byte. An attacker can measure the time and learn the correct value byte by byte. The rule reports a comparison when one operand is computed in the same function from a MAC or digest (`Mac.doFinal`, `MessageDigest.digest`, `HmacUtils`, `Hashing.hmacSha256`, or an encoding of these through a local `val`). It also reports an operand with a name such as `signature`, `hmac`, `digest` or `expectedSig` when the function computes a MAC or digest. Comparisons of passwords and tokens without a MAC in the function are not reported. Read the OWASP Cryptographic Storage Cheat Sheet. Use `MessageDigest.isEqual`.
+
+**Noncompliant**
+
+```kotlin
+fun check(mac: Mac, body: ByteArray, header: String): Boolean {
+  val expected = Hex.encodeHexString(mac.doFinal(body))
+  return expected == header
+}
+```
+
+**Compliant**
+
+```kotlin
+fun check(mac: Mac, body: ByteArray, header: ByteArray): Boolean =
+    MessageDigest.isEqual(mac.doFinal(body), header)
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`NonConstantTimeComparison.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/authentication/NonConstantTimeComparison.kt)
 
 ## A05:2025 Injection
 
@@ -565,7 +610,7 @@ Source: [`XxeVulnerableXmlParser.kt`](../../security-scanner-core/src/main/kotli
 
 **JSON Web Tokens should not be accepted without signature verification.**
 
-Reports JSON Web Tokens that are accepted without verifying their signature: jjwt's unsecured parse methods and `SignatureAlgorithm.NONE`, auth0 `JWT.decode` and `Algorithm.none()`, and Nimbus `PlainJWT`. An attacker can forge such tokens with arbitrary claims.
+Reports JSON Web Tokens that are accepted without verifying their signature: jjwt's unsecured parse methods and `SignatureAlgorithm.NONE`, auth0 `JWT.decode` and `Algorithm.none()`, and Nimbus `PlainJWT`. It also reports Nimbus `SignedJWT.parse` and `JWTParser.parse` when the same function reads the claims and does not verify the token (no `verify(`, `.process(`, `JWSVerifier` or `DefaultJWTProcessor`). An attacker can forge such tokens with any claims. Read the OWASP JSON Web Token Cheat Sheet. Always verify the signature with a trusted key.
 
 **Noncompliant**
 
@@ -573,6 +618,7 @@ Reports JSON Web Tokens that are accepted without verifying their signature: jjw
 Jwts.parser().build().parseClaimsJwt(token)
 val decoded = JWT.decode(token)
 val algorithm = Algorithm.none()
+val subject = SignedJWT.parse(token).jwtClaimsSet.subject
 ```
 
 **Compliant**
@@ -587,6 +633,86 @@ val verified = JWT.require(Algorithm.HMAC256(secret)).build().verify(token)
 | `active` | `true` | Whether the rule is enabled. |
 
 Source: [`JwtSignatureNotVerified.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/authentication/JwtSignatureNotVerified.kt)
+
+### JwtWeakClaims
+
+**JSON Web Tokens should expire and should not accept a large clock skew.**
+
+Reports JSON Web Tokens that are issued without an expiry time, and verifiers that accept too much clock skew. The rule examines only token builders that are written as one call chain: jjwt `Jwts.builder()...compact()`, auth0 `JWT.create()...sign(..)` and Nimbus `JWTClaimsSet.Builder()...build()`. A builder that is stored in a variable is not reported. The rule also reports a literal clock skew that is larger than `maxLeewaySeconds` (`setAllowedClockSkewSeconds`, `clockSkewSeconds`, `acceptLeeway`, `acceptExpiresAt`). A token that never expires is valid for ever after it leaks. Read the OWASP JSON Web Token Cheat Sheet. Always set an expiry time and keep the clock skew small.
+
+**Noncompliant**
+
+```kotlin
+val token = Jwts.builder().subject(user).signWith(key).compact()
+val verifier = JWT.require(algorithm).acceptLeeway(86400).build()
+```
+
+**Compliant**
+
+```kotlin
+val token = Jwts.builder().subject(user).expiration(expiry).signWith(key).compact()
+val verifier = JWT.require(algorithm).acceptLeeway(30).build()
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `maxLeewaySeconds` | `300` | Largest accepted literal clock skew in seconds. |
+
+Source: [`JwtWeakClaims.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/authentication/JwtWeakClaims.kt)
+
+### SamlValidationDisabled
+
+**SAML signature and strict validation should stay enabled.**
+
+Reports SAML settings that turn off validation. In files that import `com.onelogin.saml2`, the rule reports `setStrict(false)`, `setWantAssertionsSigned(false)` and `setWantMessagesSigned(false)`, and the matching property assignments. In files that import `org.opensaml`, it reports `setSignatureRequired(false)`. Without these checks, an attacker can forge SAML responses and sign in as any user. Read the OWASP SAML Security Cheat Sheet. Keep strict mode on and require signed assertions and messages.
+
+**Noncompliant**
+
+```kotlin
+settings.setStrict(false)
+settings.isWantAssertionsSigned = false
+```
+
+**Compliant**
+
+```kotlin
+settings.setStrict(true)
+settings.isWantAssertionsSigned = true
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`SamlValidationDisabled.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/authentication/SamlValidationDisabled.kt)
+
+### SessionNeverExpires
+
+**Sessions should expire after a limited idle time.**
+
+Reports sessions that never expire or that live too long. The rule examines `session.setMaxInactiveInterval(n)` and `session.maxInactiveInterval = n` with a literal `n` that is zero or negative, or larger than `maximumSeconds`. It also examines `setDefaultMaxInactiveInterval(..)` on a receiver with `session` or `repository` in its name, with a `Duration` or a number of seconds. A session that does not expire stays valid after the user stops using it. An attacker can use a stolen session id for a long time. Read the OWASP Session Management Cheat Sheet. Set a short idle timeout.
+
+**Noncompliant**
+
+```kotlin
+session.setMaxInactiveInterval(-1)
+repository.setDefaultMaxInactiveInterval(Duration.ZERO)
+```
+
+**Compliant**
+
+```kotlin
+session.setMaxInactiveInterval(1800)
+repository.setDefaultMaxInactiveInterval(Duration.ofMinutes(30))
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `maximumSeconds` | `86400` | Largest accepted session timeout in seconds. |
+
+Source: [`SessionNeverExpires.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/authentication/SessionNeverExpires.kt)
 
 ## A08:2025 Software or Data Integrity Failures
 

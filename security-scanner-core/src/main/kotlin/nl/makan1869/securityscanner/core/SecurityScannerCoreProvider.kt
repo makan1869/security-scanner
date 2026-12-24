@@ -4,6 +4,10 @@ import dev.detekt.api.RuleSet
 import dev.detekt.api.RuleSetId
 import dev.detekt.api.RuleSetProvider
 import nl.makan1869.securityscanner.core.authentication.JwtSignatureNotVerified
+import nl.makan1869.securityscanner.core.authentication.JwtWeakClaims
+import nl.makan1869.securityscanner.core.authentication.NonConstantTimeComparison
+import nl.makan1869.securityscanner.core.authentication.SamlValidationDisabled
+import nl.makan1869.securityscanner.core.authentication.SessionNeverExpires
 import nl.makan1869.securityscanner.core.cryptography.HardcodedSecret
 import nl.makan1869.securityscanner.core.cryptography.InsecureRandomForSecurity
 import nl.makan1869.securityscanner.core.cryptography.TrustAllCertificates
@@ -60,6 +64,10 @@ class SecurityScannerCoreProvider : RuleSetProvider {
               ::XxeVulnerableXmlParser,
               // A07 Authentication Failures
               ::JwtSignatureNotVerified,
+              ::JwtWeakClaims,
+              ::NonConstantTimeComparison,
+              ::SamlValidationDisabled,
+              ::SessionNeverExpires,
               // A08 Software or Data Integrity Failures
               ::UnsafeDeserialization,
               // A09 Security Logging and Alerting Failures

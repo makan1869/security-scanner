@@ -104,4 +104,92 @@ class HardcodedSecretTest {
             .trimIndent()
     assertThat(custom.lint(code, compile = false)).hasSize(1)
   }
+
+  @Test
+  fun `reports private key blocks and well-known token formats`() {
+    val code =
+        """
+        val a = "-----BEGIN RSA PRIVATE KEY-----abc"
+        val b = "AKIAABCDEFGHIJKLMNOP"
+        val c = "ghp_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"
+        val d = "xoxb-1234567890-abcdef"
+        val e = "sk_live_abcdefghijklmnop1234"
+        val f = "AIzaSyA1234567890abcdefghijklmnopqrstuv"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(6)
+  }
+
+  @Test
+  fun `does not report ordinary strings or a secret-named property twice`() {
+    val code =
+        """
+        val a = "-----BEGIN PUBLIC KEY-----abc"
+        val b = "AKIA is a prefix"
+        val apiToken = "ghp_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports literal keystore and key passwords`() {
+    val code =
+        """
+        fun a(keyStore: KeyStore, kmf: KeyManagerFactory) {
+            keyStore.load(stream, "changeit".toCharArray())
+            keyStore.getKey("alias", "changeit".toCharArray())
+            kmf.init(keyStore, "changeit".toCharArray())
+            PBEKeySpec("changeit".toCharArray(), salt, 1000, 256)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(4)
+  }
+
+  @Test
+  fun `does not report keystore passwords that are not literal`() {
+    val code =
+        """
+        fun a(keyStore: KeyStore, kmf: KeyManagerFactory, pwd: CharArray) {
+            keyStore.load(stream, pwd)
+            keyStore.getKey("alias", "".toCharArray())
+            kmf.init(keyStore, System.getenv("P").toCharArray())
+            props.load(stream, "x".toCharArray())
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
+
+  @Test
+  fun `reports literal JWT HMAC secrets`() {
+    val code =
+        """
+        fun a() {
+            Algorithm.HMAC256("secret")
+            Algorithm.HMAC384("secret")
+            Algorithm.HMAC512("secret".toByteArray())
+            MACSigner("0123456789abcdef0123456789abcdef")
+            MACVerifier("0123456789abcdef0123456789abcdef")
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(5)
+  }
+
+  @Test
+  fun `does not report JWT HMAC secrets from the environment`() {
+    val code =
+        """
+        fun a() {
+            Algorithm.HMAC256(System.getenv("S"))
+            Algorithm.HMAC256("${'$'}{jwt.secret}")
+            MACSigner(secret)
+            Other.HMAC256("secret")
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(0)
+  }
 }

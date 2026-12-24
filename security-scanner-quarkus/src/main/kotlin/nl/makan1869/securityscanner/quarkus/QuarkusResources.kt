@@ -1,0 +1,117 @@
+package nl.makan1869.securityscanner.quarkus
+
+import com.intellij.psi.PsiElement
+import nl.makan1869.securityscanner.psi.annotationNames
+import nl.makan1869.securityscanner.psi.hasAnnotation
+import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.KtUserType
+import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
+import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
+
+// Helpers for recognising Quarkus REST (JAX-RS) resource methods, Reactive Routes and the
+// parameters that carry user input.
+
+/** JAX-RS HTTP method annotations. */
+internal val HTTP_METHOD_ANNOTATIONS: Set<String> =
+    setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+
+/** JAX-RS HTTP method annotations of state-changing requests. */
+internal val MUTATING_HTTP_METHOD_ANNOTATIONS: Set<String> = setOf("POST", "PUT", "PATCH", "DELETE")
+
+/** Quarkus Reactive Routes handler annotations. */
+internal val ROUTE_ANNOTATIONS: Set<String> = setOf("Route")
+
+/**
+ * Annotations that bind request data to a parameter: JAX-RS, Quarkus REST (`@RestQuery`, ...) and
+ * Reactive Routes (`@Param`, `@Body`).
+ */
+internal val REQUEST_PARAMETER_ANNOTATIONS: Set<String> =
+    setOf(
+        "PathParam",
+        "QueryParam",
+        "FormParam",
+        "HeaderParam",
+        "CookieParam",
+        "MatrixParam",
+        "BeanParam",
+        "RestPath",
+        "RestQuery",
+        "RestForm",
+        "RestHeader",
+        "RestCookie",
+        "RestMatrix",
+        "Param",
+        "Body",
+    )
+
+/** Parameter types injected by the framework; they never carry the request body. */
+internal val CONTEXT_PARAMETER_TYPES: Set<String> =
+    setOf(
+        "SecurityContext",
+        "UriInfo",
+        "HttpHeaders",
+        "Request",
+        "ResourceInfo",
+        "SimpleResourceInfo",
+        "ContainerRequestContext",
+        "Providers",
+        "Application",
+        "Sse",
+        "SseEventSink",
+        "HttpServerRequest",
+        "HttpServerResponse",
+        "RoutingContext",
+        "RoutingExchange",
+        "ServerRequestContext",
+        "AsyncResponse",
+    )
+
+/** `true` for a JAX-RS resource method or a Reactive Routes handler. */
+internal fun KtNamedFunction.isRequestHandler(): Boolean =
+    hasAnnotation(*HTTP_METHOD_ANNOTATIONS.toTypedArray()) ||
+        hasAnnotation(*ROUTE_ANNOTATIONS.toTypedArray())
+
+/** `true` for a JAX-RS resource method that handles a state-changing request. */
+internal fun KtNamedFunction.isMutatingResourceMethod(): Boolean =
+    hasAnnotation(*MUTATING_HTTP_METHOD_ANNOTATIONS.toTypedArray())
+
+/** The resource class (annotated `@Path`) that declares this function, if any. */
+internal val KtNamedFunction.resourceClass: KtClassOrObject?
+  get() = containingClassOrObject?.takeIf { it.hasAnnotation("Path") }
+
+/**
+ * The request body parameter of a JAX-RS resource method: the parameter without a binding
+ * annotation or `@Context` whose type is not injected by the framework.
+ */
+internal val KtNamedFunction.bodyParameter: KtParameter?
+  get() = valueParameters.firstOrNull { parameter ->
+    isRequestHandler() &&
+        parameter.annotationNames.none { it in REQUEST_PARAMETER_ANNOTATIONS || it == "Context" } &&
+        parameter.typeName !in CONTEXT_PARAMETER_TYPES
+  }
+
+/** The simple name of the parameter's declared type, without type arguments or nullability. */
+internal val KtParameter.typeName: String?
+  get() {
+    val element = typeReference?.typeElement
+    val userType = element as? KtUserType ?: element?.firstChild as? KtUserType
+    return userType?.referencedName
+  }
+
+/**
+ * Names of the parameters of the enclosing request handler that carry user input: parameters with a
+ * request-binding annotation and the request body parameter.
+ */
+internal fun PsiElement.userInputParameterNames(): Set<String> {
+  val function = getParentOfType<KtNamedFunction>(strict = false)?.takeIf { it.isRequestHandler() }
+  return function
+      ?.valueParameters
+      ?.filter {
+        it.annotationNames.any(REQUEST_PARAMETER_ANNOTATIONS::contains) ||
+            it == function.bodyParameter
+      }
+      ?.mapNotNullTo(mutableSetOf()) { it.name }
+      .orEmpty()
+}

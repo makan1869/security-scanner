@@ -1,7 +1,8 @@
 # Releasing
 
-Releases are published to Maven Central as `io.github.makan1869:security-scanner` by the
-[Release workflow](.github/workflows/release.yml) when a `v*` tag is pushed.
+Releases are published to Maven Central by the [Release workflow](.github/workflows/release.yml)
+when a `v*` tag is pushed. All modules share one version and are released together:
+`io.github.makan1869:security-scanner-core`, `-spring`, `-quarkus` and `-all`.
 
 ## One-time setup
 
@@ -41,9 +42,10 @@ Releases are published to Maven Central as `io.github.makan1869:security-scanner
    git push origin v0.1.0
    ```
 
-3. The workflow runs `check`, then uploads the signed artifacts to the Central Portal with version
-   `0.1.0` (the tag without `v`), and creates a GitHub release.
-4. Open *Deployments* in the Central Portal, review the validated deployment and click **Publish**.
+3. The workflow runs `check`, then uploads the signed artifacts of all modules to the Central Portal
+   with version `0.1.0` (the tag without `v`), and creates a GitHub release.
+4. Open *Deployments* in the Central Portal, review the validated deployment(s) and click **Publish**
+   (publish all of them, so the modules of one version are released together).
    It takes a few minutes until the version appears on Maven Central.
 
 The build uses `publishToMavenCentral(automaticRelease = false)`, so step 4 is a manual safety net.

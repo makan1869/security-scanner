@@ -1,19 +1,28 @@
 # security-scanner
 
 [![CI](https://github.com/makan1869/security-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/makan1869/security-scanner/actions/workflows/ci.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.makan1869/security-scanner)](https://central.sonatype.com/artifact/io.github.makan1869/security-scanner)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.makan1869/security-scanner-all)](https://central.sonatype.com/namespace/io.github.makan1869)
 
-A [detekt 2](https://detekt.dev) rule set that scans Kotlin **Spring Framework / Spring Boot** code
-for issues from the [OWASP Top 10 (2025)](https://owasp.org/Top10/2025/).
-
-The rules understand the idioms used in Spring applications: the classic chained `HttpSecurity`
-style, the lambda style, and the Spring Security Kotlin DSL (`http { ... }`), Spring MVC/WebFlux
-request handlers (`@GetMapping`, `@RequestParam`, ...), `JdbcTemplate`/`JdbcClient`/JPA, SpEL,
-Spring LDAP, Jackson, Spring Session and more. Rules for supply-chain issues run on Gradle Kotlin
-DSL build scripts (`*.gradle.kts`).
+[detekt 2](https://detekt.dev) rule sets that scan Kotlin code for issues from the
+[OWASP Top 10 (2025)](https://owasp.org/Top10/2025/), with dedicated rule sets for
+**Spring Framework / Spring Boot / Spring Security** and **Quarkus**.
 
 Inspired by [kotlin-security-scanner](https://github.com/JasminGuberinic/kotlin-security-scanner),
-written from scratch for detekt 2 with a Spring focus.
+written from scratch for detekt 2.
+
+## Modules
+
+| Artifact | Rule set id | Covers |
+| --- | --- | --- |
+| `security-scanner-core` | `security-scanner-core` | Plain Kotlin / JVM code: JDK crypto and TLS, JDBC/JPA, XML parsers, deserialization, JWT libraries, logging, Gradle build scripts. No framework knowledge. |
+| `security-scanner-spring` | `security-scanner-spring` | Spring Security configuration (chained, lambda and Kotlin DSL styles), Spring MVC / WebFlux handlers, `JdbcTemplate`/`JdbcClient`, SpEL, Spring LDAP, Spring Session, Spring Security Crypto. |
+| `security-scanner-quarkus` | `security-scanner-quarkus` | Quarkus REST / JAX-RS resources, Quarkus Security, Panache and the reactive SQL client, Qute, MicroProfile Config. |
+| `security-scanner-all` | | All of the above. |
+
+`security-scanner-spring` and `security-scanner-quarkus` depend on `security-scanner-core`, so
+adding either one also brings in the core rule set. Where a framework rule and a core rule check
+the same kind of issue they share a name (e.g. `SqlInjection`) and cover disjoint APIs, so code is
+never reported twice.
 
 ## Usage
 
@@ -27,25 +36,36 @@ plugins {
 }
 
 dependencies {
-  detektPlugins("io.github.makan1869:security-scanner:0.1.0")
+  // Pick one:
+  detektPlugins("io.github.makan1869:security-scanner-spring:0.1.0")   // Spring (+ core)
+  detektPlugins("io.github.makan1869:security-scanner-quarkus:0.1.0")  // Quarkus (+ core)
+  detektPlugins("io.github.makan1869:security-scanner-core:0.1.0")     // framework-free Kotlin
+  detektPlugins("io.github.makan1869:security-scanner-all:0.1.0")      // everything
 }
 ```
 
-All rules are active by default (see [`config.yml`](src/main/resources/config/config.yml)). Override
-them in your `detekt.yml`:
+All rules are active by default; each module ships its defaults in its own `config/config.yml`.
+Override them in your `detekt.yml` per rule set:
 
 ```yaml
-security-scanner:
-  WeakCipher:
-    active: true
-  LogInjection:
+security-scanner-core:
+  HardcodedSecret:
+    excludes: ['**/test/**', '**/fixtures/**']
+security-scanner-spring:
+  MissingRequestBodyValidation:
+    active: false
+security-scanner-quarkus:
+  UnsecuredMutatingEndpoint:
     active: false
 ```
 
 Findings are prefixed with their OWASP category, e.g.
-`[A01:2025] CSRF protection is disabled; ...`, and link to the category page.
+`[A01:2025] CSRF protection is disabled; ...`, and link to the category page. Suppress a finding
+with `@Suppress("RuleName")`, or `@Suppress("security-scanner-spring:RuleName")` to target one
+rule set.
 
-To also scan build scripts, include them in detekt's sources:
+The supply-chain rules in core analyse Gradle Kotlin DSL build scripts; include them in detekt's
+sources:
 
 ```kotlin
 detekt {
@@ -55,91 +75,86 @@ detekt {
 
 ## Rules
 
-34 rules, all active by default:
+### security-scanner-core
 
-### A01:2025 Broken Access Control
+<!-- RULES:core -->
 
-| Rule | Detects |
-| --- | --- |
-| [`CsrfProtectionDisabled`](src/main/kotlin/nl/makan1869/securityscanner/rules/accesscontrol/CsrfProtectionDisabled.kt) | CSRF protection should not be disabled. |
-| [`PermitAllOnAnyRequest`](src/main/kotlin/nl/makan1869/securityscanner/rules/accesscontrol/PermitAllOnAnyRequest.kt) | Authorization should not permit all requests. |
-| [`CorsAllowsAnyOrigin`](src/main/kotlin/nl/makan1869/securityscanner/rules/accesscontrol/CorsAllowsAnyOrigin.kt) | CORS should not allow any origin. |
-| [`PathTraversal`](src/main/kotlin/nl/makan1869/securityscanner/rules/accesscontrol/PathTraversal.kt) | File paths should not be built from user input. |
-| [`OpenRedirect`](src/main/kotlin/nl/makan1869/securityscanner/rules/accesscontrol/OpenRedirect.kt) | Redirect targets should not come from user input. |
+16 rules, all active by default ([defaults](security-scanner-core/src/main/resources/config/config.yml)).
 
-### A02:2025 Security Misconfiguration
+| OWASP | Rule | Detects |
+| --- | --- | --- |
+| A02 Security Misconfiguration | [`InsecureCookie`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/misconfiguration/InsecureCookie.kt) | Cookies should be created with the Secure and HttpOnly attributes. |
+| A03 Software Supply Chain Failures | [`DynamicDependencyVersion`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/supplychain/DynamicDependencyVersion.kt) | Dependencies should use a fixed version, not a dynamic one. |
+| A03 Software Supply Chain Failures | [`InsecureDependencyRepository`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/supplychain/InsecureDependencyRepository.kt) | Dependency repositories should be accessed over HTTPS. |
+| A04 Cryptographic Failures | [`HardcodedSecret`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/HardcodedSecret.kt) | Secrets must not be hardcoded in source code. |
+| A04 Cryptographic Failures | [`InsecureRandomForSecurity`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/InsecureRandomForSecurity.kt) | Security-sensitive values must use SecureRandom, not predictable generators. |
+| A04 Cryptographic Failures | [`TrustAllCertificates`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/TrustAllCertificates.kt) | TLS certificate validation must not be disabled. |
+| A04 Cryptographic Failures | [`WeakCipher`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/WeakCipher.kt) | Weak ciphers, ECB mode and static IVs must not be used. |
+| A04 Cryptographic Failures | [`WeakHashAlgorithm`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/WeakHashAlgorithm.kt) | Weak hash algorithms (MD2, MD5, SHA-1) must not be used. |
+| A05 Injection | [`CommandInjection`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/CommandInjection.kt) | OS commands should not be built from input. |
+| A05 Injection | [`LdapInjection`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/LdapInjection.kt) | LDAP filters should not be built from input. |
+| A05 Injection | [`SqlInjection`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/SqlInjection.kt) | SQL queries should not be built from dynamic strings. |
+| A05 Injection | [`XxeVulnerableXmlParser`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/XxeVulnerableXmlParser.kt) | XML parsers should be hardened against XXE. |
+| A07 Authentication Failures | [`JwtSignatureNotVerified`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/authentication/JwtSignatureNotVerified.kt) | JSON Web Tokens should not be accepted without signature verification. |
+| A08 Software or Data Integrity Failures | [`UnsafeDeserialization`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/integrity/UnsafeDeserialization.kt) | Untrusted data should not be deserialized into arbitrary types. |
+| A09 Security Logging and Alerting Failures | [`SensitiveDataLogged`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/logging/SensitiveDataLogged.kt) | Sensitive data should not be written to logs. |
+| A10 Mishandling of Exceptional Conditions | [`FailOpenSecurityCheck`](security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/exceptions/FailOpenSecurityCheck.kt) | Security failures should not be swallowed; fail closed. |
 
-| Rule | Detects |
-| --- | --- |
-| [`SpringSecurityDebugEnabled`](src/main/kotlin/nl/makan1869/securityscanner/rules/misconfiguration/SpringSecurityDebugEnabled.kt) | Spring Security debug mode should not be enabled. |
-| [`SecurityHeadersDisabled`](src/main/kotlin/nl/makan1869/securityscanner/rules/misconfiguration/SecurityHeadersDisabled.kt) | Spring Security's default response headers should not be disabled. |
-| [`WebSecurityIgnoring`](src/main/kotlin/nl/makan1869/securityscanner/rules/misconfiguration/WebSecurityIgnoring.kt) | WebSecurity.ignoring() should not be used to skip the security filter chain. |
-| [`ActuatorEndpointsPubliclyExposed`](src/main/kotlin/nl/makan1869/securityscanner/rules/misconfiguration/ActuatorEndpointsPubliclyExposed.kt) | Actuator endpoints should not be publicly accessible. |
-| [`InsecureCookie`](src/main/kotlin/nl/makan1869/securityscanner/rules/misconfiguration/InsecureCookie.kt) | Cookies should be created with the Secure and HttpOnly attributes. |
+### security-scanner-spring
 
-### A03:2025 Software Supply Chain Failures
+<!-- RULES:spring -->
 
-| Rule | Detects |
-| --- | --- |
-| [`InsecureDependencyRepository`](src/main/kotlin/nl/makan1869/securityscanner/rules/supplychain/InsecureDependencyRepository.kt) | Dependency repositories should be accessed over HTTPS. |
-| [`DynamicDependencyVersion`](src/main/kotlin/nl/makan1869/securityscanner/rules/supplychain/DynamicDependencyVersion.kt) | Dependencies should use a fixed version, not a dynamic one. |
+26 rules, all active by default ([defaults](security-scanner-spring/src/main/resources/config/config.yml)).
 
-### A04:2025 Cryptographic Failures
+| OWASP | Rule | Detects |
+| --- | --- | --- |
+| A01 Broken Access Control | [`CorsAllowsAnyOrigin`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/CorsAllowsAnyOrigin.kt) | CORS should not allow any origin. |
+| A01 Broken Access Control | [`CsrfProtectionDisabled`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/CsrfProtectionDisabled.kt) | CSRF protection should not be disabled. |
+| A01 Broken Access Control | [`OpenRedirect`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/OpenRedirect.kt) | Redirect targets should not come from user input. |
+| A01 Broken Access Control | [`PathTraversal`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/PathTraversal.kt) | File paths should not be built from user input. |
+| A01 Broken Access Control | [`PermitAllOnAnyRequest`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/PermitAllOnAnyRequest.kt) | Authorization should not permit all requests. |
+| A02 Security Misconfiguration | [`ActuatorEndpointsPubliclyExposed`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/misconfiguration/ActuatorEndpointsPubliclyExposed.kt) | Actuator endpoints should not be publicly accessible. |
+| A02 Security Misconfiguration | [`InsecureCookie`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/misconfiguration/InsecureCookie.kt) | Cookies should be created with the Secure and HttpOnly attributes. |
+| A02 Security Misconfiguration | [`SecurityHeadersDisabled`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/misconfiguration/SecurityHeadersDisabled.kt) | Spring Security's default response headers should not be disabled. |
+| A02 Security Misconfiguration | [`SpringSecurityDebugEnabled`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/misconfiguration/SpringSecurityDebugEnabled.kt) | Spring Security debug mode should not be enabled. |
+| A02 Security Misconfiguration | [`WebSecurityIgnoring`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/misconfiguration/WebSecurityIgnoring.kt) | WebSecurity.ignoring() should not be used to skip the security filter chain. |
+| A04 Cryptographic Failures | [`HardcodedSecret`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/cryptography/HardcodedSecret.kt) | Secrets must not be hardcoded in source code. |
+| A04 Cryptographic Failures | [`WeakCipher`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/cryptography/WeakCipher.kt) | Weak ciphers, ECB mode and static IVs must not be used. |
+| A04 Cryptographic Failures | [`WeakHashAlgorithm`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/cryptography/WeakHashAlgorithm.kt) | Weak hash algorithms (MD2, MD5, SHA-1) must not be used. |
+| A04 Cryptographic Failures | [`WeakPasswordEncoder`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/cryptography/WeakPasswordEncoder.kt) | Password encoders must be strong, adaptive hashes. |
+| A05 Injection | [`LdapInjection`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/LdapInjection.kt) | LDAP filters should not be built from input. |
+| A05 Injection | [`ReflectedXss`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/ReflectedXss.kt) | Request input should be escaped in HTML output. |
+| A05 Injection | [`SpelInjection`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/SpelInjection.kt) | SpEL expressions should not be built from input. |
+| A05 Injection | [`SqlInjection`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/SqlInjection.kt) | SQL queries should not be built from dynamic strings. |
+| A06 Insecure Design | [`MissingRequestBodyValidation`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/design/MissingRequestBodyValidation.kt) | Request body and model attribute parameters should be validated. |
+| A07 Authentication Failures | [`HardcodedInMemoryUser`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/HardcodedInMemoryUser.kt) | Users should not be defined with hard-coded passwords. |
+| A07 Authentication Failures | [`HardcodedRememberMeKey`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/HardcodedRememberMeKey.kt) | Remember-me keys should not be hard-coded. |
+| A07 Authentication Failures | [`SessionFixationProtectionDisabled`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/authentication/SessionFixationProtectionDisabled.kt) | Session fixation protection should not be disabled. |
+| A08 Software or Data Integrity Failures | [`UnsafeDeserialization`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/integrity/UnsafeDeserialization.kt) | Untrusted data should not be deserialized into arbitrary types. |
+| A09 Security Logging and Alerting Failures | [`LogInjection`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/logging/LogInjection.kt) | User input should not be interpolated into log messages. |
+| A10 Mishandling of Exceptional Conditions | [`ExceptionDetailsExposed`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/exceptions/ExceptionDetailsExposed.kt) | Exception details should not be exposed to clients. |
+| A10 Mishandling of Exceptional Conditions | [`FailOpenSecurityCheck`](security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/exceptions/FailOpenSecurityCheck.kt) | Security failures should not be swallowed; fail closed. |
 
-| Rule | Detects |
-| --- | --- |
-| [`WeakPasswordEncoder`](src/main/kotlin/nl/makan1869/securityscanner/rules/cryptography/WeakPasswordEncoder.kt) | Password encoders must be strong, adaptive hashes. |
-| [`WeakHashAlgorithm`](src/main/kotlin/nl/makan1869/securityscanner/rules/cryptography/WeakHashAlgorithm.kt) | Weak hash algorithms (MD2, MD5, SHA-1) must not be used. |
-| [`WeakCipher`](src/main/kotlin/nl/makan1869/securityscanner/rules/cryptography/WeakCipher.kt) | Weak ciphers, ECB mode and static IVs must not be used. |
-| [`HardcodedSecret`](src/main/kotlin/nl/makan1869/securityscanner/rules/cryptography/HardcodedSecret.kt) | Secrets must not be hardcoded in source code. |
-| [`TrustAllCertificates`](src/main/kotlin/nl/makan1869/securityscanner/rules/cryptography/TrustAllCertificates.kt) | TLS certificate validation must not be disabled. |
-| [`InsecureRandomForSecurity`](src/main/kotlin/nl/makan1869/securityscanner/rules/cryptography/InsecureRandomForSecurity.kt) | Security-sensitive values must use SecureRandom, not predictable generators. |
+### security-scanner-quarkus
 
-### A05:2025 Injection
+<!-- RULES:quarkus -->
 
-| Rule | Detects |
-| --- | --- |
-| [`SqlInjection`](src/main/kotlin/nl/makan1869/securityscanner/rules/injection/SqlInjection.kt) | SQL queries should not be built from dynamic strings. |
-| [`SpelInjection`](src/main/kotlin/nl/makan1869/securityscanner/rules/injection/SpelInjection.kt) | SpEL expressions should not be built from input. |
-| [`CommandInjection`](src/main/kotlin/nl/makan1869/securityscanner/rules/injection/CommandInjection.kt) | OS commands should not be built from input. |
-| [`LdapInjection`](src/main/kotlin/nl/makan1869/securityscanner/rules/injection/LdapInjection.kt) | LDAP filters should not be built from input. |
-| [`XxeVulnerableXmlParser`](src/main/kotlin/nl/makan1869/securityscanner/rules/injection/XxeVulnerableXmlParser.kt) | XML parsers should be hardened against XXE. |
-| [`ReflectedXss`](src/main/kotlin/nl/makan1869/securityscanner/rules/injection/ReflectedXss.kt) | Request input should be escaped in HTML output. |
+12 rules, all active by default ([defaults](security-scanner-quarkus/src/main/resources/config/config.yml)).
 
-### A06:2025 Insecure Design
-
-| Rule | Detects |
-| --- | --- |
-| [`MissingRequestBodyValidation`](src/main/kotlin/nl/makan1869/securityscanner/rules/design/MissingRequestBodyValidation.kt) | Request body and model attribute parameters should be validated. |
-
-### A07:2025 Authentication Failures
-
-| Rule | Detects |
-| --- | --- |
-| [`JwtSignatureNotVerified`](src/main/kotlin/nl/makan1869/securityscanner/rules/authentication/JwtSignatureNotVerified.kt) | JSON Web Tokens should not be accepted without signature verification. |
-| [`SessionFixationProtectionDisabled`](src/main/kotlin/nl/makan1869/securityscanner/rules/authentication/SessionFixationProtectionDisabled.kt) | Session fixation protection should not be disabled. |
-| [`HardcodedInMemoryUser`](src/main/kotlin/nl/makan1869/securityscanner/rules/authentication/HardcodedInMemoryUser.kt) | Users should not be defined with hard-coded passwords. |
-| [`HardcodedRememberMeKey`](src/main/kotlin/nl/makan1869/securityscanner/rules/authentication/HardcodedRememberMeKey.kt) | Remember-me keys should not be hard-coded. |
-
-### A08:2025 Software or Data Integrity Failures
-
-| Rule | Detects |
-| --- | --- |
-| [`UnsafeDeserialization`](src/main/kotlin/nl/makan1869/securityscanner/rules/integrity/UnsafeDeserialization.kt) | Untrusted data should not be deserialized into arbitrary types. |
-
-### A09:2025 Security Logging and Alerting Failures
-
-| Rule | Detects |
-| --- | --- |
-| [`SensitiveDataLogged`](src/main/kotlin/nl/makan1869/securityscanner/rules/logging/SensitiveDataLogged.kt) | Sensitive data should not be written to logs. |
-| [`LogInjection`](src/main/kotlin/nl/makan1869/securityscanner/rules/logging/LogInjection.kt) | User input should not be interpolated into log messages. |
-
-### A10:2025 Mishandling of Exceptional Conditions
-
-| Rule | Detects |
-| --- | --- |
-| [`ExceptionDetailsExposed`](src/main/kotlin/nl/makan1869/securityscanner/rules/exceptions/ExceptionDetailsExposed.kt) | Exception details should not be exposed to clients. |
-| [`FailOpenSecurityCheck`](src/main/kotlin/nl/makan1869/securityscanner/rules/exceptions/FailOpenSecurityCheck.kt) | Security failures should not be swallowed; fail closed. |
+| OWASP | Rule | Detects |
+| --- | --- | --- |
+| A01 Broken Access Control | [`OpenRedirect`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/accesscontrol/OpenRedirect.kt) | Redirect targets should not come from user input. |
+| A01 Broken Access Control | [`PathTraversal`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/accesscontrol/PathTraversal.kt) | File paths should not be built from user input. |
+| A01 Broken Access Control | [`UnsecuredMutatingEndpoint`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/accesscontrol/UnsecuredMutatingEndpoint.kt) | State-changing endpoints should have a security annotation. |
+| A02 Security Misconfiguration | [`TestSecurityInProductionCode`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/misconfiguration/TestSecurityInProductionCode.kt) | @TestSecurity must not be used in production code. |
+| A04 Cryptographic Failures | [`HardcodedSecret`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/cryptography/HardcodedSecret.kt) | Secrets must not be hardcoded in source code. |
+| A04 Cryptographic Failures | [`WeakPasswordStorage`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/cryptography/WeakPasswordStorage.kt) | Passwords must be stored as strong, adaptive hashes. |
+| A05 Injection | [`QuteTemplateInjection`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/injection/QuteTemplateInjection.kt) | Qute templates should not be built from dynamic content. |
+| A05 Injection | [`ReflectedXss`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/injection/ReflectedXss.kt) | Request input should be escaped in HTML output. |
+| A05 Injection | [`SqlInjection`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/injection/SqlInjection.kt) | SQL queries should not be built from dynamic strings. |
+| A06 Insecure Design | [`MissingRequestBodyValidation`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/design/MissingRequestBodyValidation.kt) | Request body and bean parameters should be validated. |
+| A09 Security Logging and Alerting Failures | [`LogInjection`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/logging/LogInjection.kt) | User input should not be interpolated into log messages. |
+| A10 Mishandling of Exceptional Conditions | [`ExceptionDetailsExposed`](security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/exceptions/ExceptionDetailsExposed.kt) | Exception details should not be exposed to clients. |
 
 ## Limitations
 
@@ -153,19 +168,23 @@ false positives on unrelated APIs with the same names. Suppress a finding with
 
 ```shell
 ./gradlew ktfmtFormat   # format with ktfmt
-./gradlew check         # ktfmt check + detekt (all rule sets) + tests
+./gradlew check         # ktfmt check + detekt (all rule sets) + tests, for every module
 ```
 
-The project's own code is governed by detekt with every built-in rule set active
-(`allRules = true`, plus the `ruleauthors` and `libraries` rule sets); deviations are listed with a
-reason in [`config/detekt/detekt.yml`](config/detekt/detekt.yml). Formatting is owned by
-[ktfmt](https://github.com/facebook/ktfmt).
-
-Rules live in `nl.makan1869.securityscanner.rules.<category>`, extend
-[`SecurityRule`](src/main/kotlin/nl/makan1869/securityscanner/SecurityRule.kt) and are registered in
-[`SecurityScannerProvider`](src/main/kotlin/nl/makan1869/securityscanner/SecurityScannerProvider.kt)
-and [`config.yml`](src/main/resources/config/config.yml); `SecurityScannerProviderTest` keeps the two
-in sync.
+- `build-logic/` holds the convention plugins (`securityscanner.kotlin`, `securityscanner.rules`,
+  `securityscanner.publishing`, `securityscanner.rules-publishing`).
+- The project's own code is governed by detekt with every built-in rule set active
+  (`allRules = true`, plus the `ruleauthors` and `libraries` rule sets); deviations are listed with
+  a reason in [`config/detekt/detekt.yml`](config/detekt/detekt.yml). Formatting is owned by
+  [ktfmt](https://github.com/facebook/ktfmt).
+- [`architecture-rules/`](architecture-rules) is an unpublished detekt rule set applied to this
+  build itself. Its `ModuleDependency` rule fails the build when a module depends on, or imports
+  from, any module other than `security-scanner-core` (only `security-scanner-all` may depend on
+  everything). It checks both the modules' `build.gradle.kts` and their sources.
+- Shared code lives in `security-scanner-core`: `SecurityRule`, `OwaspCategory` and the PSI helpers
+  in `nl.makan1869.securityscanner.psi`, which are public but marked `@InternalSecurityScannerApi`
+  (not a stable API).
+- Each module's `SecurityScanner*ProviderTest` keeps its provider and `config.yml` in sync.
 
 Releases are published to Maven Central from a git tag; see [RELEASING.md](RELEASING.md).
 

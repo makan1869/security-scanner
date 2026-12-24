@@ -8,11 +8,14 @@ plugins {
   id("securityscanner.publishing")
 }
 
-description = "All security-scanner detekt rule sets: security-scanner-core and security-scanner-spring."
+description =
+    "All security-scanner detekt rule sets: security-scanner-core, security-scanner-spring and " +
+        "security-scanner-quarkus."
 
 dependencies {
   api(project(":security-scanner-core"))
   api(project(":security-scanner-spring"))
+  api(project(":security-scanner-quarkus"))
 }
 
 mavenPublishing {

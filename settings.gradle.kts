@@ -13,4 +13,10 @@ dependencyResolutionManagement {
 
 rootProject.name = "security-scanner"
 
-include("security-scanner-core", "security-scanner-spring", "security-scanner-all")
+include(
+    "security-scanner-core",
+    "security-scanner-spring",
+    "security-scanner-quarkus",
+    "security-scanner-all",
+    "architecture-rules",
+)

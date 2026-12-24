@@ -1,0 +1,13 @@
+architecture:
+  active: true
+  ModuleDependency:
+    active: true
+    modules:
+      - 'security-scanner-core'
+      - 'security-scanner-spring'
+      - 'security-scanner-quarkus'
+      - 'security-scanner-all'
+    sharedModule: 'security-scanner-core'
+    aggregatorModules:
+      - 'security-scanner-all'
+    basePackage: 'nl.makan1869.securityscanner'

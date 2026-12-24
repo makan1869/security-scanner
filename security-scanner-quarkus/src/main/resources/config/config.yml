@@ -1,0 +1,89 @@
+security-scanner-quarkus:
+  active: true
+  # A01 Broken Access Control
+  OpenRedirect:
+    active: true
+  PathTraversal:
+    active: true
+  UnsecuredMutatingEndpoint:
+    active: true
+  # A02 Security Misconfiguration
+  TestSecurityInProductionCode:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**', '**/integrationTest/**', '**/*Test.kt', '**/*IT.kt']
+  # A04 Cryptographic Failures
+  HardcodedSecret:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**', '**/integrationTest/**', '**/*Test.kt', '**/*IT.kt']
+    secretNamePattern: '(?i).*(password|passwd|pwd|secret|apikey|api_key|accesskey|access_key|privatekey|private_key|token|credential|signingkey|jwtkey).*'
+    ignoredNamePattern: '(?i).*(_param|param|_header|header|_field|field|_key_name|keyname|name|claim|attribute|prefix|suffix|url|uri|endpoint|path|label|message|regex|pattern|type|encoder|expiration|expiry)$'
+  WeakPasswordStorage:
+    active: true
+    minimumIterationCount: 10
+  # A05 Injection
+  QuteTemplateInjection:
+    active: true
+    engineNames: '(?i).*engine'
+  ReflectedXss:
+    active: true
+  SqlInjection:
+    active: true
+    panacheMethods:
+      - 'find'
+      - 'list'
+      - 'stream'
+      - 'delete'
+      - 'update'
+      - 'count'
+    vertxMethods:
+      - 'query'
+      - 'preparedQuery'
+    clientNames: '(?i).*(pool|client|connection|conn)'
+  # A06 Insecure Design
+  MissingRequestBodyValidation:
+    active: true
+    ignoredTypes:
+      - 'String'
+      - 'CharSequence'
+      - 'Char'
+      - 'Boolean'
+      - 'Byte'
+      - 'Short'
+      - 'Int'
+      - 'Long'
+      - 'Float'
+      - 'Double'
+      - 'Number'
+      - 'BigDecimal'
+      - 'BigInteger'
+      - 'UUID'
+      - 'Any'
+      - 'ByteArray'
+      - 'Array'
+      - 'Map'
+      - 'MutableMap'
+      - 'HashMap'
+      - 'LinkedHashMap'
+      - 'List'
+      - 'MutableList'
+      - 'ArrayList'
+      - 'Set'
+      - 'MutableSet'
+      - 'Collection'
+      - 'InputStream'
+      - 'File'
+      - 'Path'
+      - 'JsonObject'
+      - 'JsonArray'
+      - 'Buffer'
+      - 'FileUpload'
+      - 'Multi'
+      - 'Uni'
+  # A09 Security Logging and Alerting Failures
+  LogInjection:
+    active: true
+    loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'
+  # A10 Mishandling of Exceptional Conditions
+  ExceptionDetailsExposed:
+    active: true
+    loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'

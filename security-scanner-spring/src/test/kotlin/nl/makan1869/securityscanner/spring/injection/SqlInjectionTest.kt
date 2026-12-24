@@ -102,4 +102,36 @@ class SqlInjectionTest {
             .trimIndent()
     assertThat(lint(code)).isEmpty()
   }
+
+  @Test
+  fun `does not report query or update on receivers that are not a JdbcTemplate`() {
+    val code =
+        """
+        fun f(pool: Pool, name: String) {
+            pool.query("SELECT * FROM orders WHERE customer = '${'$'}name'").execute()
+            Person.update("name = '${'$'}name' where id = ?1", 1)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports query and update on JdbcTemplate-like receivers`() {
+    val code =
+        """
+        fun f(name: String) {
+            jdbcTemplate.query("SELECT * FROM users WHERE name = '${'$'}name'", mapper)
+            namedParameterJdbcTemplate.update("DELETE FROM users WHERE name = '${'$'}name'", params)
+            jdbcOperations.query("SELECT * FROM users WHERE name = '${'$'}name'", mapper)
+            getJdbcTemplate().update("DELETE FROM users WHERE name = '${'$'}name'")
+        }
+
+        class Repo(private val db: NamedParameterJdbcOperations) {
+            fun g(name: String) = db.query("SELECT * FROM users WHERE name = '${'$'}name'", mapper)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(5)
+  }
 }

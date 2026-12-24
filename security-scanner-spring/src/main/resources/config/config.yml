@@ -63,6 +63,10 @@ security-scanner-spring:
       - 'update'
       - 'batchUpdate'
       - 'sql'
+    templateOnlyMethods:
+      - 'query'
+      - 'update'
+    templateReceiverPattern: '(?i).*(jdbc|template|operations).*'
   # A06 Insecure Design
   MissingRequestBodyValidation:
     active: true

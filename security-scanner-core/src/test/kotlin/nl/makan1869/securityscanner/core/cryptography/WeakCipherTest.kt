@@ -94,4 +94,30 @@ class WeakCipherTest {
             .trimIndent()
     assertThat(count(code)).isZero()
   }
+
+  @Test
+  fun `reports RSA without OAEP`() {
+    val code =
+        """
+        val a = Cipher.getInstance("RSA")
+        val b = Cipher.getInstance("RSA/ECB/PKCS1Padding")
+        val c = Cipher.getInstance("RSA/ECB/NoPadding")
+        val d = Cipher.getInstance("RSA/None/NoPadding")
+        val e = Cipher.getInstance("RSA/NONE/PKCS1Padding")
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(5)
+  }
+
+  @Test
+  fun `does not report RSA with OAEP or signatures`() {
+    val code =
+        """
+        val a = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
+        val b = Cipher.getInstance("RSA/ECB/OAEPPadding")
+        val c = Signature.getInstance("SHA256withRSA")
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(0)
+  }
 }

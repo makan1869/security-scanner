@@ -1,6 +1,9 @@
 security-scanner-core:
   active: true
   # A02 Security Misconfiguration
+  GrpcPlaintextTransport:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**', '**/*Test.kt', '**/*Tests.kt']
   InsecureCookie:
     active: true
   # A03 Software Supply Chain Failures
@@ -31,12 +34,23 @@ security-scanner-core:
     ignoredNamePattern: '(?i).*(_param|param|_header|header|_field|field|_key_name|keyname|name|claim|attribute|prefix|suffix|url|uri|endpoint|path|label|message|regex|pattern|type|encoder|expiration|expiry)$'
   InsecureRandomForSecurity:
     active: true
-    securitySensitiveNamePattern: '(?i).*(token|password|secret|nonce|salt|otp|key|session|csrf|resetcode|verificationcode).*'
+    securitySensitiveNamePattern: '(?i).*(token|password|secret|nonce|salt|otp|key|session|csrf|reset|activation|verification|invite|apikey|jti).*'
   TrustAllCertificates:
     active: true
   WeakCipher:
     active: true
   WeakHashAlgorithm:
+    active: true
+  WeakKeyDerivation:
+    active: true
+    minimumIterations: 600000
+    minimumBcryptCost: 10
+  WeakKeySize:
+    active: true
+    minimumRsaBits: 2048
+    minimumEcBits: 224
+    minimumAesBits: 128
+  WeakTlsConfiguration:
     active: true
   # A05 Injection
   CommandInjection:

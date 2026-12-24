@@ -70,4 +70,55 @@ class InsecureRandomForSecurityTest {
         )
         .hasSize(1)
   }
+
+  @Test
+  fun `reports constant seeds`() {
+    val code =
+        """
+        val a = SecureRandom(byteArrayOf(1, 2, 3))
+        val b = SecureRandom("seed".toByteArray())
+        fun f() {
+            val rng = SecureRandom()
+            rng.setSeed(42L)
+            rng.setSeed(System.currentTimeMillis())
+            SecureRandom.getInstance("SHA1PRNG").apply { setSeed(System.nanoTime()) }
+        }
+        fun g() {
+            val secureRandom = SecureRandom()
+            secureRandom.setSeed(7)
+        }
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(6)
+  }
+
+  @Test
+  fun `reports Random with a literal seed in a sensitive context`() {
+    val code =
+        """
+        fun newInviteCode() = Random(42).nextInt()
+        fun activationToken() = java.util.Random(7).nextLong()
+        fun jtiValue() = Random.nextLong()
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(3)
+  }
+
+  @Test
+  fun `does not report safe seeding`() {
+    val code =
+        """
+        val a = SecureRandom()
+        val b = SecureRandom(seedBytes)
+        fun f() {
+            val rng = SecureRandom()
+            rng.setSeed(seedBytes)
+            val other = Random(1)
+            other.setSeed(42L)
+            pickColor(Random(5))
+        }
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(0)
+  }
 }

@@ -2,11 +2,12 @@
 
 # security-scanner-core rules
 
-Rule set `security-scanner-core` with 26 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-core` with 30 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
 - A02:2025 Security Misconfiguration
+  - [GrpcPlaintextTransport](#grpcplaintexttransport)
   - [InsecureCookie](#insecurecookie)
 - A03:2025 Software Supply Chain Failures
   - [DynamicDependencyVersion](#dynamicdependencyversion)
@@ -17,6 +18,9 @@ Rule set `security-scanner-core` with 26 rules, all active by default. For insta
   - [TrustAllCertificates](#trustallcertificates)
   - [WeakCipher](#weakcipher)
   - [WeakHashAlgorithm](#weakhashalgorithm)
+  - [WeakKeyDerivation](#weakkeyderivation)
+  - [WeakKeySize](#weakkeysize)
+  - [WeakTlsConfiguration](#weaktlsconfiguration)
   - [NonConstantTimeComparison](#nonconstanttimecomparison)
 - A05:2025 Injection
   - [CommandInjection](#commandinjection)
@@ -44,6 +48,32 @@ Rule set `security-scanner-core` with 26 rules, all active by default. For insta
 ## A02:2025 Security Misconfiguration
 
 [OWASP Top 10 page](https://owasp.org/Top10/2025/A02_2025-Security_Misconfiguration/)
+
+### GrpcPlaintextTransport
+
+**gRPC channels must use TLS, not plaintext.**
+
+Reports gRPC clients that use `usePlaintext()`. The call turns off TLS, so all data goes over the network without encryption. The rule checks builders that start with `ManagedChannelBuilder`, `NettyChannelBuilder` or `OkHttpChannelBuilder` and `forAddress` or `forTarget`. It does not report the targets `localhost`, `127.0.0.1` and `::1`. `InProcessChannelBuilder` is not reported. See the OWASP gRPC Security Cheat Sheet. Use TLS, or mutual TLS, for every channel that leaves the host.
+
+**Noncompliant**
+
+```kotlin
+val channel = ManagedChannelBuilder.forAddress("payments.example.com", 443).usePlaintext().build()
+```
+
+**Compliant**
+
+```kotlin
+val channel = ManagedChannelBuilder.forAddress("payments.example.com", 443).useTransportSecurity().build()
+val local = ManagedChannelBuilder.forAddress("localhost", 8080).usePlaintext().build()
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `excludes` | `**/test/**`, `**/testFixtures/**`, `**/*Test.kt`, `**/*Tests.kt` | Glob patterns of files the rule does not check. |
+
+Source: [`GrpcPlaintextTransport.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/misconfiguration/GrpcPlaintextTransport.kt)
 
 ### InsecureCookie
 
@@ -219,7 +249,7 @@ Source: [`HardcodedSecret.kt`](../../security-scanner-core/src/main/kotlin/nl/ma
 
 **Security-sensitive values must use SecureRandom, not predictable generators.**
 
-Reports predictable random number generators (`java.util.Random`, `Math.random()`, `kotlin.random.Random`, `ThreadLocalRandom`, commons-lang `RandomStringUtils.random*`) used inside a function, property or variable whose name suggests a security purpose, see `securitySensitiveNamePattern`. Use `SecureRandom` instead.
+Reports predictable random number generators (`java.util.Random`, `Math.random()`, `kotlin.random.Random`, `ThreadLocalRandom`, commons-lang `RandomStringUtils.random*`) used inside a function, property or variable whose name suggests a security purpose, see `securitySensitiveNamePattern`. Use `SecureRandom` instead. The rule also reports a constant seed for a `SecureRandom`: `SecureRandom(byteArrayOf(..))`, and `setSeed` with a literal, `System.currentTimeMillis()` or `System.nanoTime()`. These findings do not depend on a name. A `Random` with a literal seed is reported in a security-sensitive context.
 
 **Noncompliant**
 
@@ -227,6 +257,7 @@ Reports predictable random number generators (`java.util.Random`, `Math.random()
 fun generateResetToken(): String = Random.nextLong().toString(16)
 val sessionId = Math.random().toString()
 fun newPassword() = RandomStringUtils.randomAlphanumeric(12)
+val random = SecureRandom().apply { setSeed(42L) }
 ```
 
 **Compliant**
@@ -239,7 +270,7 @@ fun pickColor(): Int = Random.nextInt(5)
 | Option | Default | Description |
 | --- | --- | --- |
 | `active` | `true` | Whether the rule is enabled. |
-| `securitySensitiveNamePattern` | `(?i).*(token\|password\|secret\|nonce\|salt\|otp\|key\|session\|csrf\|resetcode\|verificationcode).*` | Names of functions, properties and variables that are security-sensitive. |
+| `securitySensitiveNamePattern` | `(?i).*(token\|password\|secret\|nonce\|salt\|otp\|key\|session\|csrf\|reset\|activation\|verification\|invite\|apikey\|jti).*` | Names of functions, properties and variables that are security-sensitive. |
 
 Source: [`InsecureRandomForSecurity.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/InsecureRandomForSecurity.kt)
 
@@ -247,7 +278,7 @@ Source: [`InsecureRandomForSecurity.kt`](../../security-scanner-core/src/main/ko
 
 **TLS certificate validation must not be disabled.**
 
-Reports code that disables TLS certificate or host name validation: trust managers with an empty `checkServerTrusted`, host name verifiers that always return `true`, and the "trust everything" helpers of Apache HttpClient and Netty (`NoopHostnameVerifier`, `TrustAllStrategy`, `TrustSelfSignedStrategy`, `InsecureTrustManagerFactory`).
+Reports code that disables TLS certificate or host name validation: trust managers with an empty `checkServerTrusted`, host name verifiers that always return `true`, and the "trust everything" helpers of Apache HttpClient and Netty (`NoopHostnameVerifier`, `TrustAllStrategy`, `TrustSelfSignedStrategy`, `InsecureTrustManagerFactory`). It also reports Vert.x `trustAll` and `verifyHost` set to the unsafe value, an empty or `null` endpoint identification algorithm, and the system property `jdk.internal.httpclient.disableHostnameVerification`. The rule checks literal values only. See the OWASP Transport Layer Security Cheat Sheet.
 
 **Noncompliant**
 
@@ -276,7 +307,7 @@ Source: [`TrustAllCertificates.kt`](../../security-scanner-core/src/main/kotlin/
 
 **Weak ciphers, ECB mode and static IVs must not be used.**
 
-Reports weak ciphers and cipher misuse: DES, Triple DES, RC2, RC4 and Blowfish, ECB mode, plain `"AES"` (which defaults to AES/ECB), and static initialization vectors.
+Reports weak ciphers and cipher misuse: DES, Triple DES, RC2, RC4 and Blowfish, ECB mode, plain `"AES"` (which defaults to AES/ECB), and static initialization vectors. The rule also reports RSA without OAEP padding: plain `"RSA"` uses PKCS#1 v1.5, and `PKCS1Padding` and `NoPadding` are not safe for encryption. See the OWASP Cryptographic Storage Cheat Sheet. `Signature` algorithms such as `SHA256withRSA` are not reported.
 
 **Noncompliant**
 
@@ -284,12 +315,14 @@ Reports weak ciphers and cipher misuse: DES, Triple DES, RC2, RC4 and Blowfish, 
 val cipher = Cipher.getInstance("DES/CBC/PKCS5Padding")
 val aes = Cipher.getInstance("AES")
 val iv = IvParameterSpec(ByteArray(16))
+val rsa = Cipher.getInstance("RSA/ECB/PKCS1Padding")
 ```
 
 **Compliant**
 
 ```kotlin
 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+val rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
 ```
 
 | Option | Default | Description |
@@ -328,6 +361,95 @@ val hash = Hashing.sha256().hashBytes(bytes)
 Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#weakhashalgorithm)
 
 Source: [`WeakHashAlgorithm.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/WeakHashAlgorithm.kt)
+
+### WeakKeyDerivation
+
+**Password hashing must use random salts and a high work factor.**
+
+Reports weak password hashing parameters. The rule checks `PBEKeySpec` with an iteration count below `minimumIterations`. It checks `PBEKeySpec` and `PBEParameterSpec` with a literal salt. It checks `BCrypt.hashpw` with a literal salt string, and `BCrypt.gensalt(n)` with a cost below `minimumBcryptCost`. A salt is literal when it comes from `"..".toByteArray()`, `byteArrayOf(..)` or a `ByteArray(n)` that the function never fills. The default iteration count is for PBKDF2-HMAC-SHA256. See the OWASP Password Storage Cheat Sheet. Use a random salt for each password and a high work factor.
+
+**Noncompliant**
+
+```kotlin
+val spec = PBEKeySpec(password, "static-salt".toByteArray(), 10000, 256)
+val hash = BCrypt.hashpw(password, "${'$'}2a${'$'}10${'$'}abcdefghijklmnopqrstuu")
+val salt = BCrypt.gensalt(4)
+```
+
+**Compliant**
+
+```kotlin
+val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+val spec = PBEKeySpec(password, salt, 600000, 256)
+val bcryptSalt = BCrypt.gensalt(12)
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `minimumIterations` | `600000` | Minimum number of PBKDF2 iterations. |
+| `minimumBcryptCost` | `10` | Minimum BCrypt cost factor. |
+
+Source: [`WeakKeyDerivation.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/WeakKeyDerivation.kt)
+
+### WeakKeySize
+
+**Cryptographic keys must not be too small.**
+
+Reports key sizes that are too small. The rule checks `KeyPairGenerator.initialize(n)` for RSA, DSA and DH, and for EC. It checks `KeyGenerator.init(n)` for AES. It also checks `RSAKeyGenParameterSpec(n, ..)` and `ECGenParameterSpec` with a weak curve such as `secp192r1`. The key size must be a literal. The minimum sizes are options. See the OWASP Cryptographic Storage Cheat Sheet. Use RSA with at least 2048 bits, EC with at least 224 bits and AES with at least 128 bits.
+
+**Noncompliant**
+
+```kotlin
+val generator = KeyPairGenerator.getInstance("RSA")
+generator.initialize(1024)
+val spec = ECGenParameterSpec("secp192r1")
+```
+
+**Compliant**
+
+```kotlin
+val generator = KeyPairGenerator.getInstance("RSA")
+generator.initialize(3072)
+val spec = ECGenParameterSpec("secp256r1")
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `minimumRsaBits` | `2048` | Minimum key size in bits for RSA, DSA and DH. |
+| `minimumEcBits` | `224` | Minimum key size in bits for EC keys. |
+| `minimumAesBits` | `128` | Minimum key size in bits for AES keys. |
+
+Source: [`WeakKeySize.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/WeakKeySize.kt)
+
+### WeakTlsConfiguration
+
+**Weak TLS protocols and cipher suites must not be used.**
+
+Reports weak TLS settings that appear as literals in the code. Examples are the protocols SSL, SSLv3, TLSv1 and TLSv1.1, and cipher suites with NULL, EXPORT, RC4, DES, 3DES, anonymous key exchange or MD5. The rule checks `SSLContext.getInstance`, `setEnabledProtocols`, `SSLParameters.protocols`, Netty `protocols`, Vert.x secure transport protocols, OkHttp `tlsVersions` and `connectionSpecs(ConnectionSpec.CLEARTEXT)`. It also checks the system properties `jdk.tls.client.protocols`, `jdk.tls.server.protocols` and `https.protocols`. Deny-lists such as `jdk.tls.disabledAlgorithms` are not reported. See the OWASP Transport Layer Security Cheat Sheet. Use TLS 1.2 or TLS 1.3 and modern AEAD cipher suites.
+
+**Noncompliant**
+
+```kotlin
+val context = SSLContext.getInstance("TLSv1")
+socket.setEnabledProtocols(arrayOf("TLSv1.1", "TLSv1.2"))
+socket.setEnabledCipherSuites(arrayOf("TLS_RSA_WITH_RC4_128_SHA"))
+System.setProperty("https.protocols", "SSLv3,TLSv1.2")
+```
+
+**Compliant**
+
+```kotlin
+val context = SSLContext.getInstance("TLSv1.3")
+socket.setEnabledProtocols(arrayOf("TLSv1.3", "TLSv1.2"))
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`WeakTlsConfiguration.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/WeakTlsConfiguration.kt)
 
 ### NonConstantTimeComparison
 

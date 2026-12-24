@@ -13,6 +13,9 @@ import nl.makan1869.securityscanner.core.cryptography.InsecureRandomForSecurity
 import nl.makan1869.securityscanner.core.cryptography.TrustAllCertificates
 import nl.makan1869.securityscanner.core.cryptography.WeakCipher
 import nl.makan1869.securityscanner.core.cryptography.WeakHashAlgorithm
+import nl.makan1869.securityscanner.core.cryptography.WeakKeyDerivation
+import nl.makan1869.securityscanner.core.cryptography.WeakKeySize
+import nl.makan1869.securityscanner.core.cryptography.WeakTlsConfiguration
 import nl.makan1869.securityscanner.core.exceptions.FailOpenSecurityCheck
 import nl.makan1869.securityscanner.core.injection.CommandInjection
 import nl.makan1869.securityscanner.core.injection.ConstraintViolationTemplateInjection
@@ -26,6 +29,7 @@ import nl.makan1869.securityscanner.core.injection.XPathInjection
 import nl.makan1869.securityscanner.core.injection.XxeVulnerableXmlParser
 import nl.makan1869.securityscanner.core.integrity.UnsafeDeserialization
 import nl.makan1869.securityscanner.core.logging.SensitiveDataLogged
+import nl.makan1869.securityscanner.core.misconfiguration.GrpcPlaintextTransport
 import nl.makan1869.securityscanner.core.misconfiguration.InsecureCookie
 import nl.makan1869.securityscanner.core.supplychain.DynamicDependencyVersion
 import nl.makan1869.securityscanner.core.supplychain.InsecureDependencyRepository
@@ -43,6 +47,7 @@ class SecurityScannerCoreProvider : RuleSetProvider {
           ruleSetId,
           listOf(
               // A02 Security Misconfiguration
+              ::GrpcPlaintextTransport,
               ::InsecureCookie,
               // A03 Software Supply Chain Failures
               ::DynamicDependencyVersion,
@@ -53,6 +58,9 @@ class SecurityScannerCoreProvider : RuleSetProvider {
               ::TrustAllCertificates,
               ::WeakCipher,
               ::WeakHashAlgorithm,
+              ::WeakKeyDerivation,
+              ::WeakKeySize,
+              ::WeakTlsConfiguration,
               // A05 Injection
               ::CommandInjection,
               ::ConstraintViolationTemplateInjection,

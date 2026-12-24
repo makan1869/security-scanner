@@ -14,18 +14,23 @@ import org.jetbrains.kotlin.psi.KtExpression
 
 /**
  * Reports weak ciphers and cipher misuse: DES, Triple DES, RC2, RC4 and Blowfish, ECB mode, plain
- * `"AES"` (which defaults to AES/ECB), and static initialization vectors.
+ * `"AES"` (which defaults to AES/ECB), and static initialization vectors. The rule also reports RSA
+ * without OAEP padding: plain `"RSA"` uses PKCS#1 v1.5, and `PKCS1Padding` and `NoPadding` are not
+ * safe for encryption. See the OWASP Cryptographic Storage Cheat Sheet. `Signature` algorithms such
+ * as `SHA256withRSA` are not reported.
  *
  * Noncompliant:
  * ```kotlin
  * val cipher = Cipher.getInstance("DES/CBC/PKCS5Padding")
  * val aes = Cipher.getInstance("AES")
  * val iv = IvParameterSpec(ByteArray(16))
+ * val rsa = Cipher.getInstance("RSA/ECB/PKCS1Padding")
  * ```
  *
  * Compliant:
  * ```kotlin
  * val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+ * val rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
  * ```
  */
 class WeakCipher(config: Config) :
@@ -45,7 +50,11 @@ class WeakCipher(config: Config) :
       when {
         call.isStaticCall("Cipher", GET_INSTANCE) ->
             call.firstStringArgument()?.let(::weakTransformation)?.let {
-              "Cipher uses $it; choose an authenticated mode such as AES/GCM/NoPadding."
+              if (it.startsWith("RSA")) {
+                "Cipher uses $it; use RSA/ECB/OAEPWithSHA-256AndMGF1Padding."
+              } else {
+                "Cipher uses $it; choose an authenticated mode such as AES/GCM/NoPadding."
+              }
             }
         call.isStaticCall("KeyGenerator", GET_INSTANCE) ||
             call.isStaticCall("SecretKeyFactory", GET_INSTANCE) ->
@@ -77,6 +86,9 @@ class WeakCipher(config: Config) :
     return when {
       isWeakAlgorithm(algorithm) -> algorithm
       algorithm == "AES" && parts.size == 1 -> "AES without an explicit mode (defaults to ECB)"
+      algorithm == "RSA" && parts.size == 1 -> "RSA without OAEP (defaults to PKCS#1 v1.5 padding)"
+      algorithm == "RSA" && parts.getOrNull(2) in RSA_WEAK_PADDINGS ->
+          "RSA with ${parts[2]} instead of OAEP"
       parts.getOrNull(1) == "ECB" && algorithm != "RSA" -> "ECB mode"
       else -> null
     }
@@ -87,6 +99,8 @@ class WeakCipher(config: Config) :
 
   private companion object {
     const val GET_INSTANCE = "getInstance"
+
+    val RSA_WEAK_PADDINGS = setOf("PKCS1PADDING", "NOPADDING")
 
     val WEAK_ALGORITHMS =
         setOf(

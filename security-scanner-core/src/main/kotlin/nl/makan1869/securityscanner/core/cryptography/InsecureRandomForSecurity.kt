@@ -6,12 +6,18 @@ import dev.detekt.api.Configuration
 import dev.detekt.api.config
 import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
+import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.calleeName
+import nl.makan1869.securityscanner.psi.isLiteralBytes
 import nl.makan1869.securityscanner.psi.isStaticCall
 import nl.makan1869.securityscanner.psi.receiverExpression
+import nl.makan1869.securityscanner.psi.receiverParts
 import nl.makan1869.securityscanner.psi.staticReceiverName
+import nl.makan1869.securityscanner.psi.unwrapParentheses
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
@@ -21,13 +27,17 @@ import org.jetbrains.kotlin.psi.KtProperty
  * Reports predictable random number generators (`java.util.Random`, `Math.random()`,
  * `kotlin.random.Random`, `ThreadLocalRandom`, commons-lang `RandomStringUtils.random*`) used
  * inside a function, property or variable whose name suggests a security purpose, see
- * `securitySensitiveNamePattern`. Use `SecureRandom` instead.
+ * `securitySensitiveNamePattern`. Use `SecureRandom` instead. The rule also reports a constant seed
+ * for a `SecureRandom`: `SecureRandom(byteArrayOf(..))`, and `setSeed` with a literal,
+ * `System.currentTimeMillis()` or `System.nanoTime()`. These findings do not depend on a name. A
+ * `Random` with a literal seed is reported in a security-sensitive context.
  *
  * Noncompliant:
  * ```kotlin
  * fun generateResetToken(): String = Random.nextLong().toString(16)
  * val sessionId = Math.random().toString()
  * fun newPassword() = RandomStringUtils.randomAlphanumeric(12)
+ * val random = SecureRandom().apply { setSeed(42L) }
  * ```
  *
  * Compliant:
@@ -48,6 +58,10 @@ class InsecureRandomForSecurity(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
+    constantSeedProblem(expression)?.let {
+      report(expression, it)
+      return
+    }
     val source = insecureSource(expression)
     if (source != null && isInSensitiveContext(expression)) {
       report(expression, "$source is predictable; use SecureRandom for security-sensitive values.")
@@ -68,6 +82,31 @@ class InsecureRandomForSecurity(config: Config) :
           "Random.Default is predictable; use SecureRandom for security-sensitive values.",
       )
     }
+  }
+
+  private fun constantSeedProblem(call: KtCallExpression): String? =
+      when {
+        call.calleeName == SECURE_RANDOM && call.argument(0)?.isLiteralBytes() == true ->
+            "This SecureRandom has a constant seed; use the default seed."
+        call.calleeName == "setSeed" && isSecureRandomReceiver(call) && isConstantSeed(call) ->
+            "A constant or time-based seed makes SecureRandom predictable; do not call setSeed."
+        else -> null
+      }
+
+  private fun isSecureRandomReceiver(call: KtCallExpression): Boolean {
+    val parts = call.receiverParts()
+    return parts.any {
+      (it as? KtCallExpression)?.calleeName == SECURE_RANDOM ||
+          (it as? KtNameReferenceExpression)?.getReferencedName() in SECURE_RANDOM_NAMES
+    }
+  }
+
+  private fun isConstantSeed(call: KtCallExpression): Boolean {
+    val seed: KtExpression = call.argument(0)?.unwrapParentheses() ?: return false
+    val timeCall = (seed as? KtDotQualifiedExpression)?.selectorExpression as? KtCallExpression
+    return seed is KtConstantExpression ||
+        seed.isLiteralBytes() ||
+        timeCall != null && seed.text.startsWith("System.") && timeCall.calleeName in TIME_FUNCTIONS
   }
 
   private fun insecureSource(call: KtCallExpression): String? {
@@ -97,9 +136,13 @@ class InsecureRandomForSecurity(config: Config) :
 
   private companion object {
     const val RANDOM = "Random"
+    const val SECURE_RANDOM = "SecureRandom"
+
+    val SECURE_RANDOM_NAMES = setOf(SECURE_RANDOM, "secureRandom", "secRandom")
+    val TIME_FUNCTIONS = setOf("currentTimeMillis", "nanoTime")
 
     const val DEFAULT_SENSITIVE_NAMES =
-        "(?i).*(token|password|secret|nonce|salt|otp|key|session|csrf|resetcode|" +
-            "verificationcode).*"
+        "(?i).*(token|password|secret|nonce|salt|otp|key|session|csrf|reset|activation|" +
+            "verification|invite|apikey|jti).*"
   }
 }

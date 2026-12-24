@@ -93,4 +93,45 @@ class TrustAllCertificatesTest {
             .trimIndent()
     assertThat(count(code)).isZero()
   }
+
+  @Test
+  fun `reports Vertx and endpoint identification settings`() {
+    val code =
+        """
+        val a = options.setTrustAll(true)
+        val b = options.setVerifyHost(false)
+        val c = params.setEndpointIdentificationAlgorithm("")
+        val d = params.setEndpointIdentificationAlgorithm(null)
+        fun f() {
+            options.trustAll = true
+            options.isVerifyHost = false
+            options.verifyHost = false
+            params.endpointIdentificationAlgorithm = null
+            params.endpointIdentificationAlgorithm = ""
+            System.setProperty("jdk.internal.httpclient.disableHostnameVerification", "true")
+        }
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(10)
+  }
+
+  @Test
+  fun `does not report safe settings`() {
+    val code =
+        """
+        val a = options.setTrustAll(false)
+        val b = options.setVerifyHost(true)
+        val c = params.setEndpointIdentificationAlgorithm("HTTPS")
+        val d = options.setVerifyHost(flag)
+        fun f() {
+            options.trustAll = false
+            options.verifyHost = true
+            options.trustAll = enabled
+            params.endpointIdentificationAlgorithm = "HTTPS"
+            System.setProperty("jdk.internal.httpclient.disableHostnameVerification", "false")
+        }
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(0)
+  }
 }

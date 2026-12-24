@@ -658,7 +658,7 @@ fun hello(@RequestParam name: String) = "<h1>Hello ${HtmlUtils.htmlEscape(name)}
 | --- | --- | --- |
 | `active` | `true` | Whether the rule is enabled. |
 
-Same rule name in: [security-scanner-quarkus](../security-scanner-quarkus/rules.md#reflectedxss)
+Same rule name in: [security-scanner-core](../security-scanner-core/rules.md#reflectedxss), [security-scanner-quarkus](../security-scanner-quarkus/rules.md#reflectedxss)
 
 Source: [`ReflectedXss.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/ReflectedXss.kt)
 

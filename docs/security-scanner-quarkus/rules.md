@@ -304,7 +304,7 @@ fun hello(@QueryParam("name") name: String) = "<h1>Hello ${Encode.forHtml(name)}
 | --- | --- | --- |
 | `active` | `true` | Whether the rule is enabled. |
 
-Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#reflectedxss)
+Same rule name in: [security-scanner-core](../security-scanner-core/rules.md#reflectedxss), [security-scanner-spring](../security-scanner-spring/rules.md#reflectedxss)
 
 Source: [`ReflectedXss.kt`](../../security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/injection/ReflectedXss.kt)
 

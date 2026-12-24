@@ -41,6 +41,13 @@ security-scanner-core:
   # A05 Injection
   CommandInjection:
     active: true
+  ConstraintViolationTemplateInjection:
+    active: true
+    escapers:
+      - 'escapeEL'
+      - 'escapeMessageParameter'
+  DynamicCodeEvaluation:
+    active: true
   LdapInjection:
     active: true
     sinkMethods:
@@ -48,6 +55,20 @@ security-scanner-core:
     encoders:
       - 'encodeForLDAP'
       - 'filterEncode'
+  ReflectedXss:
+    active: true
+    encoders:
+      - 'forHtml'
+      - 'forHtmlContent'
+      - 'forHtmlAttribute'
+      - 'forHtmlUnquotedAttribute'
+      - 'escapeHtml4'
+      - 'escapeHtml3'
+      - 'escapeHtml'
+      - 'htmlEscape'
+      - 'encodeForHTML'
+      - 'encodeForHTMLAttribute'
+      - 'clean'
   SqlInjection:
     active: true
     sinkMethods:
@@ -64,6 +85,17 @@ security-scanner-core:
       - 'addBatch'
       - 'fetch'
       - 'resultQuery'
+  TemplateInjection:
+    active: true
+  XPathInjection:
+    active: true
+    sinkMethods:
+      - 'evaluate'
+      - 'evaluateExpression'
+      - 'compile'
+      - 'selectNodes'
+      - 'selectSingleNode'
+      - 'valueOf'
   XxeVulnerableXmlParser:
     active: true
   # A07 Authentication Failures

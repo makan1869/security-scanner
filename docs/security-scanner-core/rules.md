@@ -2,7 +2,7 @@
 
 # security-scanner-core rules
 
-Rule set `security-scanner-core` with 16 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-core` with 21 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
@@ -19,8 +19,13 @@ Rule set `security-scanner-core` with 16 rules, all active by default. For insta
   - [WeakHashAlgorithm](#weakhashalgorithm)
 - A05:2025 Injection
   - [CommandInjection](#commandinjection)
+  - [ConstraintViolationTemplateInjection](#constraintviolationtemplateinjection)
+  - [DynamicCodeEvaluation](#dynamiccodeevaluation)
   - [LdapInjection](#ldapinjection)
+  - [ReflectedXss](#reflectedxss)
   - [SqlInjection](#sqlinjection)
+  - [TemplateInjection](#templateinjection)
+  - [XPathInjection](#xpathinjection)
   - [XxeVulnerableXmlParser](#xxevulnerablexmlparser)
 - A07:2025 Authentication Failures
   - [JwtSignatureNotVerified](#jwtsignaturenotverified)
@@ -336,6 +341,57 @@ ProcessBuilder("ping", "-c", "1", "localhost")
 
 Source: [`CommandInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/CommandInjection.kt)
 
+### ConstraintViolationTemplateInjection
+
+**Constraint violation templates should not be built from input.**
+
+Reports Bean Validation message templates built from dynamic strings. Hibernate Validator evaluates Expression Language in these templates. Input in a template can run code on the server. Use a constant template with a parameter, or escape the value first. See the OWASP Injection Prevention Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+context.buildConstraintViolationWithTemplate("Invalid value: $value").addConstraintViolation()
+```
+
+**Compliant**
+
+```kotlin
+context.buildConstraintViolationWithTemplate("Invalid value").addConstraintViolation()
+context.buildConstraintViolationWithTemplate("Invalid: " + escapeEL(value))
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `escapers` | `escapeEL`, `escapeMessageParameter` | Simple names of functions that escape a value for a message template. |
+
+Source: [`ConstraintViolationTemplateInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/ConstraintViolationTemplateInjection.kt)
+
+### DynamicCodeEvaluation
+
+**Code that an engine evaluates should not be built from input.**
+
+Reports code that a script engine evaluates from a dynamic string. The rule knows JSR-223 script engines, GraalVM, Groovy, Rhino, Jakarta and Java EL, MVEL and OGNL. Input in an evaluated string can run any code in the application. Do not build code from input. Use a constant script, and pass the values as bindings or variables. See the OWASP Injection Prevention Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+engine.eval("compute($input)")
+```
+
+**Compliant**
+
+```kotlin
+engine.put("input", input)
+engine.eval("compute(input)")
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`DynamicCodeEvaluation.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/DynamicCodeEvaluation.kt)
+
 ### LdapInjection
 
 **LDAP filters should not be built from input.**
@@ -364,6 +420,33 @@ ctx.search("ou=people", "(uid={0})", arrayOf(username), SearchControls())
 Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#ldapinjection)
 
 Source: [`LdapInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/LdapInjection.kt)
+
+### ReflectedXss
+
+**Request data should be encoded before it goes into an HTML response.**
+
+Reports request data that a servlet writes into an HTML response without encoding. The rule examines functions with an `HttpServletRequest` parameter. It reports a value from `getParameter`, `getHeader`, `getQueryString` or `getPathInfo` that is part of a string with an HTML tag and goes to the response writer. An attacker can inject a script into the page. Encode the value for HTML, for example with `Encode.forHtml`. See the OWASP Cross Site Scripting Prevention Cheat Sheet. Spring and Quarkus handlers are covered by their own rule sets.
+
+**Noncompliant**
+
+```kotlin
+response.writer.println("<p>Hello $name</p>")
+```
+
+**Compliant**
+
+```kotlin
+response.writer.println("<p>Hello " + Encode.forHtml(name) + "</p>")
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `encoders` | `forHtml`, `forHtmlContent`, `forHtmlAttribute`, `forHtmlUnquotedAttribute`, `escapeHtml4`, `escapeHtml3`, `escapeHtml`, `htmlEscape`, `encodeForHTML`, `encodeForHTMLAttribute`, `clean` | Simple names of functions that encode a value for HTML. |
+
+Same rule name in: [security-scanner-quarkus](../security-scanner-quarkus/rules.md#reflectedxss), [security-scanner-spring](../security-scanner-spring/rules.md#reflectedxss)
+
+Source: [`ReflectedXss.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/ReflectedXss.kt)
 
 ### SqlInjection
 
@@ -396,6 +479,57 @@ statement.executeQuery("SELECT * FROM $TABLE") // TABLE is a const val
 Same rule name in: [security-scanner-quarkus](../security-scanner-quarkus/rules.md#sqlinjection), [security-scanner-spring](../security-scanner-spring/rules.md#sqlinjection)
 
 Source: [`SqlInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/SqlInjection.kt)
+
+### TemplateInjection
+
+**Template sources should not be built from input.**
+
+Reports template engines that receive a template source built from dynamic strings. The rule knows FreeMarker, Velocity, Handlebars, Pebble and Jinjava. It reports a call only when the file imports the library. Input in a template source can run code on the server. Load templates by name, and pass user data in the model. See the OWASP Server Side Template Injection Prevention Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+val template = Template("t", StringReader("Hello $name"), cfg)
+```
+
+**Compliant**
+
+```kotlin
+val template = cfg.getTemplate("hello.ftl")
+template.process(mapOf("name" to name), writer)
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`TemplateInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/TemplateInjection.kt)
+
+### XPathInjection
+
+**XPath expressions should not be built from input.**
+
+Reports XPath expressions built from dynamic strings. The rule examines the first argument of `evaluate`, `compile`, `selectNodes` and similar methods. It reports only in files that import an XPath library, or when the receiver is an XPath object. An attacker can change the meaning of the query with input such as `' or '1'='1`. Use a variable resolver and `$var` placeholders. See the OWASP XPath Injection Prevention Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+xpath.evaluate("//user[@name='$name']", document)
+```
+
+**Compliant**
+
+```kotlin
+xpath.setXPathVariableResolver(resolver)
+xpath.evaluate("//user[@name=$name]", document)
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `sinkMethods` | `evaluate`, `evaluateExpression`, `compile`, `selectNodes`, `selectSingleNode`, `valueOf` | Simple names of methods that take an XPath expression as first argument. |
+
+Source: [`XPathInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/XPathInjection.kt)
 
 ### XxeVulnerableXmlParser
 

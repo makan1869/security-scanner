@@ -11,8 +11,13 @@ import nl.makan1869.securityscanner.core.cryptography.WeakCipher
 import nl.makan1869.securityscanner.core.cryptography.WeakHashAlgorithm
 import nl.makan1869.securityscanner.core.exceptions.FailOpenSecurityCheck
 import nl.makan1869.securityscanner.core.injection.CommandInjection
+import nl.makan1869.securityscanner.core.injection.ConstraintViolationTemplateInjection
+import nl.makan1869.securityscanner.core.injection.DynamicCodeEvaluation
 import nl.makan1869.securityscanner.core.injection.LdapInjection
+import nl.makan1869.securityscanner.core.injection.ReflectedXss
 import nl.makan1869.securityscanner.core.injection.SqlInjection
+import nl.makan1869.securityscanner.core.injection.TemplateInjection
+import nl.makan1869.securityscanner.core.injection.XPathInjection
 import nl.makan1869.securityscanner.core.injection.XxeVulnerableXmlParser
 import nl.makan1869.securityscanner.core.integrity.UnsafeDeserialization
 import nl.makan1869.securityscanner.core.logging.SensitiveDataLogged
@@ -45,8 +50,13 @@ class SecurityScannerCoreProvider : RuleSetProvider {
               ::WeakHashAlgorithm,
               // A05 Injection
               ::CommandInjection,
+              ::ConstraintViolationTemplateInjection,
+              ::DynamicCodeEvaluation,
               ::LdapInjection,
+              ::ReflectedXss,
               ::SqlInjection,
+              ::TemplateInjection,
+              ::XPathInjection,
               ::XxeVulnerableXmlParser,
               // A07 Authentication Failures
               ::JwtSignatureNotVerified,

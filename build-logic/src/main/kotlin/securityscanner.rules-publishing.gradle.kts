@@ -6,6 +6,7 @@ import com.vanniktech.maven.publish.SourcesJar
 plugins {
   id("securityscanner.rules")
   id("securityscanner.publishing")
+  id("securityscanner.rule-docs")
   id("org.jetbrains.dokka-javadoc")
 }
 

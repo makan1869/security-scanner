@@ -186,4 +186,68 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `reports forward with user input`() {
+    val code =
+        """
+        @GetMapping("/f")
+        fun f(@RequestParam p: String) = "forward:" + p
+
+        @GetMapping("/g")
+        fun g(@RequestParam p: String) = "forward:${'$'}p"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `reports ModelAndView with redirect or forward`() {
+    val code =
+        """
+        @GetMapping("/f")
+        fun f(@RequestParam p: String) = ModelAndView("redirect:${'$'}p")
+
+        @GetMapping("/g")
+        fun g(@RequestParam p: String) = ModelAndView("forward:${'$'}p")
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `reports request dispatcher forward and include`() {
+    val code =
+        """
+        @GetMapping("/f")
+        fun f(@RequestParam p: String, req: HttpServletRequest, res: HttpServletResponse) {
+            req.getRequestDispatcher(p).forward(req, res)
+        }
+
+        @GetMapping("/g")
+        fun g(@RequestParam p: String, req: HttpServletRequest, res: HttpServletResponse) {
+            val d = req.getRequestDispatcher(p)
+            d.include(req, res)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `does not report constant forwards or dispatchers`() {
+    val code =
+        """
+        @GetMapping("/f")
+        fun f(@RequestParam p: String, req: HttpServletRequest, res: HttpServletResponse) {
+            req.getRequestDispatcher("/index.jsp").forward(req, res)
+            req.getRequestDispatcher(p)
+        }
+
+        @GetMapping("/g")
+        fun g() = "forward:/home"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

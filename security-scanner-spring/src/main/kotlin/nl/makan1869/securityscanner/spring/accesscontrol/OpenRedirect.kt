@@ -15,14 +15,19 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
-private const val REDIRECT_PREFIX = "redirect:"
 private val REDIRECT_CALLS = setOf("RedirectView", "sendRedirect", "location", "setLocation")
 private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader")
 
 /**
- * Reports redirects inside a Spring request handler whose target comes from user input. Attackers
- * use such links to send victims to a malicious site from a trusted domain. Redirect only to
- * relative paths you build yourself, or validate the target against an allow-list.
+ * Reports redirects and forwards inside a Spring request handler whose target comes from user
+ * input. Attackers use such links to send victims to a malicious site from a trusted domain, or to
+ * reach internal resources. Redirect only to relative paths that you build yourself. Alternatively,
+ * validate the target against an allow-list. See the OWASP Unvalidated Redirects and Forwards Cheat
+ * Sheet.
+ *
+ * The rule reports the `redirect:` and `forward:` view prefixes (also in `ModelAndView`),
+ * `RedirectView`, `sendRedirect`, the `Location` header, and `getRequestDispatcher(..)` when the
+ * code calls `forward` or `include` on the result.
  *
  * Noncompliant:
  * ```kotlin
@@ -31,6 +36,13 @@ private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader
  *
  * @GetMapping("/go")
  * fun go(@RequestParam url: String, response: HttpServletResponse) = response.sendRedirect(url)
+ *
+ * @GetMapping("/page")
+ * fun page(@RequestParam p: String) = ModelAndView("forward:" + p)
+ *
+ * @GetMapping("/inc")
+ * fun inc(@RequestParam p: String, r: HttpServletRequest, s: HttpServletResponse) =
+ *     r.getRequestDispatcher(p).forward(r, s)
  * ```
  *
  * Compliant:
@@ -66,6 +78,9 @@ class OpenRedirect(config: Config) :
     val tainted =
         when (expression.calleeName) {
           in REDIRECT_CALLS -> expression.argument(0)?.let { userInput.isTainted(it) } == true
+          "getRequestDispatcher" ->
+              expression.argument(0)?.let { userInput.isTainted(it) } == true &&
+                  expression.isDispatched()
           in HEADER_CALLS ->
               expression.argument(0)?.isLocationHeader() == true &&
                   expression.argument(1)?.let { userInput.isTainted(it) } == true
@@ -89,7 +104,7 @@ class OpenRedirect(config: Config) :
       handlerUserInput()?.isTainted(value) == true
 
   private fun KtStringTemplateExpression.isTaintedRedirectPrefix(): Boolean =
-      entries.firstOrNull()?.text?.startsWith(REDIRECT_PREFIX) == true &&
+      entries.firstOrNull()?.text?.startsWithPrefix() == true &&
           handlerUserInput()?.isTainted(this) == true
 
   private fun KtBinaryExpression.startsWithRedirectPrefix(): Boolean {
@@ -102,9 +117,7 @@ class OpenRedirect(config: Config) :
         ?.entries
         ?.firstOrNull()
         ?.text
-        ?.startsWith(
-            REDIRECT_PREFIX,
-        ) == true
+        ?.startsWithPrefix() == true
   }
 
   private fun KtStringTemplateExpression.isPartOfRedirectConcat(): Boolean {
@@ -117,20 +130,11 @@ class OpenRedirect(config: Config) :
 
   private fun KtBinaryExpression.isPlus(): Boolean = operationToken == KtTokens.PLUS
 
-  private fun KtExpression.isLocationHeader(): Boolean {
-    val expression = unwrapParentheses()
-    val name =
-        (expression as? KtNameReferenceExpression)?.getReferencedName()
-            ?: (expression as? KtDotQualifiedExpression)?.selectorName
-            ?: (expression as? KtStringTemplateExpression)?.entries?.joinToString("") { it.text }
-    return name.equals("Location", ignoreCase = true)
-  }
-
   private fun reportRedirect(element: KtExpression) {
     report(
         element,
-        "Redirect target is taken from user input (open redirect); redirect to a fixed relative " +
-            "path or validate the target against an allow-list.",
+        "The redirect or forward target comes from user input (open redirect). Use a fixed " +
+            "relative path. Alternatively, validate the target against an allow-list.",
     )
   }
 }

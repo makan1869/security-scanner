@@ -14,8 +14,6 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
-import org.jetbrains.kotlin.psi.KtStringTemplateExpression
-import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 
 private val ORIGIN_METHODS =
     setOf(
@@ -31,9 +29,16 @@ private val CROSS_ORIGIN_ORIGIN_ARGUMENTS = listOf("origins", "value", "originPa
 private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
 
 /**
- * Reports CORS configuration that allows any origin. Any website could then call the API from a
- * visitor's browser, and with credentials enabled it can read authenticated responses. List the
- * trusted origins explicitly.
+ * Reports CORS configuration that trusts too many origins. Any website could then call the API from
+ * the browser of a visitor. With credentials, it can read authenticated responses. List the trusted
+ * origins explicitly. See the OWASP HTML5 Security Cheat Sheet.
+ *
+ * The rule reports these origins: the wildcard `*`, the literal `"null"`, `http://` origins (except
+ * localhost and 127.0.0.1) and an origin that the code reads from the `Origin` request header (a
+ * reflected origin). It checks `@CrossOrigin`, the CORS registry, `CorsConfiguration`, and the
+ * WebSocket and STOMP registrations (`addHandler(..)` and `addEndpoint(..)` with
+ * `setAllowedOrigins` or `setAllowedOriginPatterns`). Spring WebSocket only allows the same origin
+ * by default, so only an explicit wildcard is reported there. Literal `https://` origins are fine.
  *
  * Noncompliant:
  * ```kotlin
@@ -44,7 +49,11 @@ private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
  * @GetMapping("/b") fun b() = "b"
  *
  * registry.addMapping("/api").allowedOrigins("*")
+ * registry.addMapping("/api").allowedOrigins("http://app.example.com")
  * config.allowedOriginPatterns = listOf("*")
+ * config.addAllowedOrigin(request.getHeader("Origin"))
+ * registry.addHandler(handler, "/ws").setAllowedOrigins("*")
+ * registry.addEndpoint("/stomp").setAllowedOriginPatterns("*")
  * CorsConfiguration().applyPermitDefaultValues()
  * ```
  *
@@ -52,6 +61,7 @@ private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
  * ```kotlin
  * @CrossOrigin(origins = ["https://app.example.com"])
  * registry.addMapping("/api").allowedOrigins("https://app.example.com")
+ * registry.addMapping("/dev").allowedOrigins("http://localhost:3000")
  * ```
  */
 class CorsAllowsAnyOrigin(config: Config) :
@@ -61,24 +71,29 @@ class CorsAllowsAnyOrigin(config: Config) :
     super.visitAnnotationEntry(annotationEntry)
     if (annotationEntry.shortName?.asString() != "CrossOrigin") return
     val origins = CROSS_ORIGIN_ORIGIN_ARGUMENTS.mapNotNull { annotationEntry.argument(it) }
+    val credentials = annotationEntry.text.contains(CREDENTIALS)
     if (origins.isEmpty() || origins.any { it.containsWildcard() }) {
-      val credentials = annotationEntry.text.contains(CREDENTIALS)
       report(annotationEntry, message("@CrossOrigin allows any origin", credentials))
+    } else {
+      origins
+          .firstNotNullOfOrNull { it.weakLiteralOrigin() }
+          ?.let {
+            report(annotationEntry, message(it, credentials))
+          }
     }
   }
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    when {
-      expression.calleeName == "applyPermitDefaultValues" ->
-          report(
-              expression,
-              "applyPermitDefaultValues() allows any origin; configure the trusted origins " +
-                  "explicitly.",
-          )
-      expression.calleeName in ORIGIN_METHODS &&
-          expression.argumentExpressions.any { it.containsWildcard() } ->
-          report(expression, message("CORS allows any origin", expression.chainAllowsCredentials()))
+    if (expression.calleeName == "applyPermitDefaultValues") {
+      report(
+          expression,
+          "applyPermitDefaultValues() allows any origin. Configure the trusted origins " +
+              "explicitly.",
+      )
+    } else if (expression.calleeName in ORIGIN_METHODS) {
+      val problem = expression.argumentExpressions.firstNotNullOfOrNull { it.originProblem() }
+      if (problem != null) report(expression, message(problem, expression.chainAllowsCredentials()))
     }
   }
 
@@ -89,16 +104,12 @@ class CorsAllowsAnyOrigin(config: Config) :
     val name =
         (target as? KtNameReferenceExpression)?.getReferencedName()
             ?: (target as? KtDotQualifiedExpression)?.selectorName
-    if (name in ORIGIN_PROPERTIES && expression.right?.containsWildcard() == true) {
+    val problem = expression.right?.originProblem()
+    if (name in ORIGIN_PROPERTIES && problem != null) {
       val credentials = expression.parent?.text?.contains(CREDENTIALS) == true
-      report(expression, message("CORS allows any origin", credentials))
+      report(expression, message(problem, credentials))
     }
   }
-
-  private fun KtExpression.containsWildcard(): Boolean =
-      (collectDescendantsOfType<KtStringTemplateExpression>() +
-              listOfNotNull(this as? KtStringTemplateExpression))
-          .any { it.entries.joinToString("") { entry -> entry.text } == "*" }
 
   private fun KtCallExpression.chainAllowsCredentials(): Boolean {
     var top: KtExpression = this
@@ -109,9 +120,9 @@ class CorsAllowsAnyOrigin(config: Config) :
   private fun message(problem: String, credentials: Boolean): String =
       problem +
           if (credentials) {
-            " together with credentials; any website can then read authenticated responses. " +
+            " together with credentials. Any website can then read authenticated responses. " +
                 "List the trusted origins explicitly."
           } else {
-            "; list the trusted origins explicitly."
+            ". List the trusted origins explicitly."
           }
 }

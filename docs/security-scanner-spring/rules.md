@@ -2,7 +2,7 @@
 
 # security-scanner-spring rules
 
-Rule set `security-scanner-spring` with 36 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-spring` with 39 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
@@ -13,6 +13,7 @@ Rule set `security-scanner-spring` with 36 rules, all active by default. For ins
   - [OpenRedirect](#openredirect)
   - [PathTraversal](#pathtraversal)
   - [PermitAllOnAnyRequest](#permitallonanyrequest)
+  - [PermitAllOnMutatingHandler](#permitallonmutatinghandler)
   - [ShellCommandWithoutAvailability](#shellcommandwithoutavailability)
   - [UnprotectedRepositoryRestResource](#unprotectedrepositoryrestresource)
 - A02:2025 Security Misconfiguration
@@ -20,6 +21,7 @@ Rule set `security-scanner-spring` with 36 rules, all active by default. For ins
   - [InsecureCookie](#insecurecookie)
   - [SecurityHeadersDisabled](#securityheadersdisabled)
   - [SpringSecurityDebugEnabled](#springsecuritydebugenabled)
+  - [WeakSecurityHeaderValue](#weaksecurityheadervalue)
   - [WebSecurityIgnoring](#websecurityignoring)
 - A04:2025 Cryptographic Failures
   - [HardcodedSecret](#hardcodedsecret)
@@ -34,6 +36,7 @@ Rule set `security-scanner-spring` with 36 rules, all active by default. For ins
   - [SpelInjection](#spelinjection)
   - [SqlInjection](#sqlinjection)
   - [UnsafeJpaSort](#unsafejpasort)
+  - [ViewNameInjection](#viewnameinjection)
 - A06:2025 Insecure Design
   - [MissingRequestBodyValidation](#missingrequestbodyvalidation)
 - A07:2025 Authentication Failures
@@ -60,7 +63,9 @@ Rule set `security-scanner-spring` with 36 rules, all active by default. For ins
 
 **CORS should not allow any origin.**
 
-Reports CORS configuration that allows any origin. Any website could then call the API from a visitor's browser, and with credentials enabled it can read authenticated responses. List the trusted origins explicitly.
+Reports CORS configuration that trusts too many origins. Any website could then call the API from the browser of a visitor. With credentials, it can read authenticated responses. List the trusted origins explicitly. See the OWASP HTML5 Security Cheat Sheet.
+
+The rule reports these origins: the wildcard `*`, the literal `"null"`, `http://` origins (except localhost and 127.0.0.1) and an origin that the code reads from the `Origin` request header (a reflected origin). It checks `@CrossOrigin`, the CORS registry, `CorsConfiguration`, and the WebSocket and STOMP registrations (`addHandler(..)` and `addEndpoint(..)` with `setAllowedOrigins` or `setAllowedOriginPatterns`). Spring WebSocket only allows the same origin by default, so only an explicit wildcard is reported there. Literal `https://` origins are fine.
 
 **Noncompliant**
 
@@ -72,7 +77,11 @@ Reports CORS configuration that allows any origin. Any website could then call t
 @GetMapping("/b") fun b() = "b"
 
 registry.addMapping("/api").allowedOrigins("*")
+registry.addMapping("/api").allowedOrigins("http://app.example.com")
 config.allowedOriginPatterns = listOf("*")
+config.addAllowedOrigin(request.getHeader("Origin"))
+registry.addHandler(handler, "/ws").setAllowedOrigins("*")
+registry.addEndpoint("/stomp").setAllowedOriginPatterns("*")
 CorsConfiguration().applyPermitDefaultValues()
 ```
 
@@ -81,6 +90,7 @@ CorsConfiguration().applyPermitDefaultValues()
 ```kotlin
 @CrossOrigin(origins = ["https://app.example.com"])
 registry.addMapping("/api").allowedOrigins("https://app.example.com")
+registry.addMapping("/dev").allowedOrigins("http://localhost:3000")
 ```
 
 | Option | Default | Description |
@@ -93,7 +103,9 @@ Source: [`CorsAllowsAnyOrigin.kt`](../../security-scanner-spring/src/main/kotlin
 
 **CSRF protection should not be disabled.**
 
-Reports disabling Spring Security's CSRF protection. Browser-facing applications that rely on cookies or sessions for authentication need CSRF tokens; only disable it for stateless APIs that never use ambient credentials, and suppress this finding with a justification in that case.
+Reports disabling Spring Security's CSRF protection. Browser-facing applications that use cookies or sessions for authentication need CSRF tokens. Disable the protection only for stateless APIs that never use ambient credentials. In that case, suppress this finding and explain why. See the OWASP Cross-Site Request Forgery Prevention Cheat Sheet.
+
+The rule also reports an `ignoringRequestMatchers` or `ignoringAntMatchers` call that ignores every path, because it disables the protection for the whole application. Examples are the pattern for all paths, an `AntPathRequestMatcher` with that pattern, and `AnyRequestMatcher.INSTANCE`. Specific paths, for example one webhook path, are fine.
 
 **Noncompliant**
 
@@ -102,12 +114,14 @@ http.csrf().disable()
 http.csrf { it.disable() }
 http.csrf(AbstractHttpConfigurer::disable)
 http { csrf { disable() } }
+http.csrf { it.ignoringRequestMatchers(AnyRequestMatcher.INSTANCE) }
 ```
 
 **Compliant**
 
 ```kotlin
 http.csrf { it.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()) }
+http.csrf { it.ignoringRequestMatchers("/webhooks/stripe") }
 ```
 
 | Option | Default | Description |
@@ -147,7 +161,9 @@ Source: [`InsecureOAuth2RedirectUri.kt`](../../security-scanner-spring/src/main/
 
 **Redirect targets should not come from user input.**
 
-Reports redirects inside a Spring request handler whose target comes from user input. Attackers use such links to send victims to a malicious site from a trusted domain. Redirect only to relative paths you build yourself, or validate the target against an allow-list.
+Reports redirects and forwards inside a Spring request handler whose target comes from user input. Attackers use such links to send victims to a malicious site from a trusted domain, or to reach internal resources. Redirect only to relative paths that you build yourself. Alternatively, validate the target against an allow-list. See the OWASP Unvalidated Redirects and Forwards Cheat Sheet.
+
+The rule reports the `redirect:` and `forward:` view prefixes (also in `ModelAndView`), `RedirectView`, `sendRedirect`, the `Location` header, and `getRequestDispatcher(..)` when the code calls `forward` or `include` on the result.
 
 **Noncompliant**
 
@@ -157,6 +173,13 @@ fun login(@RequestParam next: String) = "redirect:" + next
 
 @GetMapping("/go")
 fun go(@RequestParam url: String, response: HttpServletResponse) = response.sendRedirect(url)
+
+@GetMapping("/page")
+fun page(@RequestParam p: String) = ModelAndView("forward:" + p)
+
+@GetMapping("/inc")
+fun inc(@RequestParam p: String, r: HttpServletRequest, s: HttpServletResponse) =
+    r.getRequestDispatcher(p).forward(r, s)
 ```
 
 **Compliant**
@@ -215,7 +238,9 @@ Source: [`PathTraversal.kt`](../../security-scanner-spring/src/main/kotlin/nl/ma
 
 **Authorization should not permit all requests.**
 
-Reports authorization rules (`anyRequest()` or a match-everything path pattern) that grant everybody access to every request. A catch-all `permitAll()` makes all endpoints public, including ones added later; permit only specific public paths and require authentication for the rest.
+Reports authorization rules (`anyRequest()` or a match-everything path pattern) that grant everybody access to every request. A catch-all `permitAll()` makes all endpoints public, including endpoints that you add later. Permit only specific public paths. Require authentication for the rest. See the OWASP Authorization Cheat Sheet.
+
+The rule also reports a catch-all path that is limited to a state-changing method, for example `requestMatchers(HttpMethod.POST, ALL_PATHS).permitAll()`, where `ALL_PATHS` is the pattern that matches every path. A matcher with only a method, such as `requestMatchers(HttpMethod.POST)`, matches every path. The rule does not report catch-alls for GET, HEAD and OPTIONS. OPTIONS is the CORS preflight request.
 
 **Noncompliant**
 
@@ -224,6 +249,8 @@ http.authorizeHttpRequests { it.anyRequest().permitAll() }
 http.authorizeHttpRequests { it.requestMatchers(CATCH_ALL).permitAll() }
 http { authorizeHttpRequests { authorize(anyRequest, permitAll) } }
 http.authorizeExchange { it.anyExchange().permitAll() }
+http.authorizeHttpRequests { it.requestMatchers(HttpMethod.POST).permitAll() }
+http { authorizeHttpRequests { authorize(HttpMethod.DELETE, CATCH_ALL, permitAll) } }
 ```
 
 **Compliant**
@@ -239,6 +266,40 @@ http.authorizeHttpRequests {
 | `active` | `true` | Whether the rule is enabled. |
 
 Source: [`PermitAllOnAnyRequest.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/PermitAllOnAnyRequest.kt)
+
+### PermitAllOnMutatingHandler
+
+**State-changing handlers should not be annotated with permitAll().**
+
+Reports `@PreAuthorize("permitAll()")` and `@PostAuthorize("permitAll()")` on a handler that changes state. The annotation tells readers that the handler is protected, but it lets everybody call the handler. It also overrides a stricter rule in the security configuration. Require a role or an authenticated user. See the OWASP Authorization Cheat Sheet.
+
+The rule checks handlers with `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping` and `@RequestMapping(method = [RequestMethod.POST])` (or PUT, PATCH, DELETE). The rule does not report GET handlers or other expressions.
+
+**Noncompliant**
+
+```kotlin
+@PreAuthorize("permitAll()")
+@PostMapping("/orders")
+fun create(@RequestBody order: Order) = service.create(order)
+```
+
+**Compliant**
+
+```kotlin
+@PreAuthorize("hasRole('USER')")
+@PostMapping("/orders")
+fun create(@RequestBody order: Order) = service.create(order)
+
+@PreAuthorize("permitAll()")
+@GetMapping("/health")
+fun health() = "ok"
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`PermitAllOnMutatingHandler.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/PermitAllOnMutatingHandler.kt)
 
 ### ShellCommandWithoutAvailability
 
@@ -428,6 +489,45 @@ class SecurityConfig
 | `active` | `true` | Whether the rule is enabled. |
 
 Source: [`SpringSecurityDebugEnabled.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/misconfiguration/SpringSecurityDebugEnabled.kt)
+
+### WeakSecurityHeaderValue
+
+**Security headers should not use weak literal values.**
+
+Reports Spring Security header configuration that uses a weak literal value. The header is present, but it gives little or no protection. Use a strict value. See the OWASP HTTP Headers, Content Security Policy, HTTP Strict Transport Security and Clickjacking Defense Cheat Sheets.
+
+The rule reports these values:
+
+- A Content-Security-Policy whose `script-src` (or `default-src`, when there is no `script-src`) contains `'unsafe-inline'`, `'unsafe-eval'`, `*`, `data:` or `http:`, or an `object-src *`. The rule ignores `'unsafe-inline'` when the same directive has a nonce, a hash or `'strict-dynamic'`, because browsers then ignore `'unsafe-inline'`. `'unsafe-inline'` in `style-src` is not reported.
+- An HSTS `maxAgeInSeconds` below the option `minimumHstsMaxAgeSeconds`, and `includeSubDomains(false)`.
+- `referrerPolicy(ReferrerPolicy.UNSAFE_URL)`.
+- `frameOptions` with `allowFrom(..)` or `XFrameOptionsMode.ALLOW_FROM`. Browsers do not support it, so the page has no clickjacking protection.
+
+The rule does not report values that are not literals. To disable a header, see `SecurityHeadersDisabled`.
+
+**Noncompliant**
+
+```kotlin
+http.headers { it.contentSecurityPolicy { csp -> csp.policyDirectives("script-src 'unsafe-inline'") } }
+http.headers { it.httpStrictTransportSecurity { hsts -> hsts.maxAgeInSeconds(3600) } }
+http.headers { it.referrerPolicy { r -> r.policy(ReferrerPolicy.UNSAFE_URL) } }
+http.headers { it.frameOptions { f -> f.allowFrom("https://partner.example.com") } }
+```
+
+**Compliant**
+
+```kotlin
+http.headers { it.contentSecurityPolicy { csp -> csp.policyDirectives("script-src 'self'; object-src 'none'") } }
+http.headers { it.httpStrictTransportSecurity { hsts -> hsts.maxAgeInSeconds(31536000) } }
+http.headers { it.frameOptions { f -> f.sameOrigin() } }
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `minimumHstsMaxAgeSeconds` | `31536000` | Minimum accepted literal HSTS max-age in seconds. |
+
+Source: [`WeakSecurityHeaderValue.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/misconfiguration/WeakSecurityHeaderValue.kt)
 
 ### WebSecurityIgnoring
 
@@ -818,6 +918,47 @@ fun list(@RequestParam sort: String): List<User> {
 | `active` | `true` | Whether the rule is enabled. |
 
 Source: [`UnsafeJpaSort.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/UnsafeJpaSort.kt)
+
+### ViewNameInjection
+
+**View names should not be built from user input.**
+
+Reports a view name that the code builds from user input in a `@Controller` handler. Spring resolves the returned string as a view name. Thymeleaf evaluates `__${...}__` preprocessing expressions inside a view name. An attacker can use this to run code on the server. Return fixed view names. Choose the view name with a `when` expression or a map. See the OWASP Server Side Template Injection Prevention Cheat Sheet.
+
+The rule reports a handler in a `@Controller` class (not `@RestController`, and without `@ResponseBody`) that returns a request parameter, path variable, header, cookie or model attribute, or a string that contains one. It also reports `ModelAndView(..)`, `setViewName(..)`, `viewName = ..` and `Rendering.view(..)` with such a value. The rule skips values that start with `redirect:` or `forward:`, because `OpenRedirect` reports them. The rule skips a parameter that an `if`, `when`, `require` or `check` examines.
+
+**Noncompliant**
+
+```kotlin
+@Controller
+class PageController {
+  @GetMapping("/page")
+  fun page(@RequestParam name: String): String = "pages/" + name
+
+  @GetMapping("/doc")
+  fun doc(@RequestParam name: String) = ModelAndView(name)
+}
+```
+
+**Compliant**
+
+```kotlin
+@Controller
+class PageController {
+  @GetMapping("/page")
+  fun page(@RequestParam name: String): String =
+      when (name) {
+        "home" -> "pages/home"
+        else -> "pages/error"
+      }
+}
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`ViewNameInjection.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/ViewNameInjection.kt)
 
 ## A06:2025 Insecure Design
 

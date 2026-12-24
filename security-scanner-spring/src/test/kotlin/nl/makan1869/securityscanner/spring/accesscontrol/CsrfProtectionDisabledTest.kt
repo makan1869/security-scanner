@@ -70,4 +70,56 @@ class CsrfProtectionDisabledTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `reports catch-all ignoring patterns`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http.csrf { it.ignoringRequestMatchers("/**") }
+            http.csrf { it.ignoringRequestMatchers("/*") }
+            http.csrf().ignoringAntMatchers("/**")
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
+
+  @Test
+  fun `reports catch-all ignoring matcher objects`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http.csrf { it.ignoringRequestMatchers(AntPathRequestMatcher("/**")) }
+            http.csrf { it.ignoringRequestMatchers(AnyRequestMatcher.INSTANCE) }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `reports catch-all ignoring in the Kotlin DSL`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http { csrf { ignoringRequestMatchers("/**") } }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report specific ignored paths`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http.csrf { it.ignoringRequestMatchers("/webhooks/**", "/api/*/hook") }
+            http.csrf { it.ignoringRequestMatchers(AntPathRequestMatcher("/webhooks/**")) }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

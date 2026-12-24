@@ -9,6 +9,7 @@ import nl.makan1869.securityscanner.spring.accesscontrol.InsecureOAuth2RedirectU
 import nl.makan1869.securityscanner.spring.accesscontrol.OpenRedirect
 import nl.makan1869.securityscanner.spring.accesscontrol.PathTraversal
 import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnAnyRequest
+import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnMutatingHandler
 import nl.makan1869.securityscanner.spring.accesscontrol.ShellCommandWithoutAvailability
 import nl.makan1869.securityscanner.spring.accesscontrol.UnprotectedRepositoryRestResource
 import nl.makan1869.securityscanner.spring.authentication.DeprecatedOAuth2Grant
@@ -31,6 +32,7 @@ import nl.makan1869.securityscanner.spring.injection.ReflectedXss
 import nl.makan1869.securityscanner.spring.injection.SpelInjection
 import nl.makan1869.securityscanner.spring.injection.SqlInjection
 import nl.makan1869.securityscanner.spring.injection.UnsafeJpaSort
+import nl.makan1869.securityscanner.spring.injection.ViewNameInjection
 import nl.makan1869.securityscanner.spring.integrity.MassAssignment
 import nl.makan1869.securityscanner.spring.integrity.UnsafeDeserialization
 import nl.makan1869.securityscanner.spring.logging.LogInjection
@@ -38,6 +40,7 @@ import nl.makan1869.securityscanner.spring.misconfiguration.ActuatorEndpointsPub
 import nl.makan1869.securityscanner.spring.misconfiguration.InsecureCookie
 import nl.makan1869.securityscanner.spring.misconfiguration.SecurityHeadersDisabled
 import nl.makan1869.securityscanner.spring.misconfiguration.SpringSecurityDebugEnabled
+import nl.makan1869.securityscanner.spring.misconfiguration.WeakSecurityHeaderValue
 import nl.makan1869.securityscanner.spring.misconfiguration.WebSecurityIgnoring
 
 /**
@@ -59,6 +62,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::OpenRedirect,
               ::PathTraversal,
               ::PermitAllOnAnyRequest,
+              ::PermitAllOnMutatingHandler,
               ::ShellCommandWithoutAvailability,
               ::UnprotectedRepositoryRestResource,
               // A02 Security Misconfiguration
@@ -66,6 +70,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::InsecureCookie,
               ::SecurityHeadersDisabled,
               ::SpringSecurityDebugEnabled,
+              ::WeakSecurityHeaderValue,
               ::WebSecurityIgnoring,
               // A04 Cryptographic Failures
               ::HardcodedSecret,
@@ -80,6 +85,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::SpelInjection,
               ::SqlInjection,
               ::UnsafeJpaSort,
+              ::ViewNameInjection,
               // A06 Insecure Design
               ::MissingRequestBodyValidation,
               // A07 Authentication Failures

@@ -13,6 +13,8 @@ security-scanner-spring:
     active: true
   PermitAllOnAnyRequest:
     active: true
+  PermitAllOnMutatingHandler:
+    active: true
   ShellCommandWithoutAvailability:
     active: true
     commandNames: '(?i:delete|remove|drop|purge|truncate|create|add|update|set|reset|grant|revoke|disable|enable|shutdown|stop|restart|exec|run|deploy|import|migrate)([A-Z_ -].*)?'
@@ -27,6 +29,9 @@ security-scanner-spring:
     active: true
   SpringSecurityDebugEnabled:
     active: true
+  WeakSecurityHeaderValue:
+    active: true
+    minimumHstsMaxAgeSeconds: 31536000
   WebSecurityIgnoring:
     active: true
   # A04 Cryptographic Failures
@@ -103,6 +108,8 @@ security-scanner-spring:
       - 'update'
     templateReceiverPattern: '(?i).*(jdbc|template|operations).*'
   UnsafeJpaSort:
+    active: true
+  ViewNameInjection:
     active: true
   # A06 Insecure Design
   MissingRequestBodyValidation:

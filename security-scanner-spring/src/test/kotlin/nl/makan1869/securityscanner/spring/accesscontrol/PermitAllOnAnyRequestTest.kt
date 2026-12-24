@@ -145,4 +145,63 @@ class PermitAllOnAnyRequestTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `reports permitAll on catch-all with a mutating method`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http.authorizeHttpRequests {
+                it.requestMatchers(HttpMethod.POST, "/**").permitAll()
+                it.requestMatchers(HttpMethod.DELETE, "/**").permitAll()
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `reports permitAll on a method without path`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http.authorizeHttpRequests { it.requestMatchers(HttpMethod.PUT).permitAll() }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports mutating catch-all in the Kotlin DSL`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http { authorizeHttpRequests { authorize(HttpMethod.POST, "/**", permitAll) } }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report safe method catch-alls or specific paths`() {
+    val code =
+        """
+        fun f(http: HttpSecurity) {
+            http.authorizeHttpRequests {
+                it.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/**").permitAll()
+                it.requestMatchers(HttpMethod.POST, "/api/login").permitAll()
+                it.requestMatchers(HttpMethod.POST, "/**").authenticated()
+            }
+        }
+        fun g(http: HttpSecurity) {
+            http { authorizeHttpRequests { authorize(HttpMethod.GET, "/**", permitAll) } }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

@@ -174,4 +174,133 @@ class CorsAllowsAnyOriginTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `reports reflected origin header`() {
+    val code =
+        """
+        fun f(c: CorsConfiguration, request: HttpServletRequest) {
+            c.addAllowedOrigin(request.getHeader("Origin"))
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports reflected origin through a local value`() {
+    val code =
+        """
+        fun f(c: CorsConfiguration, request: HttpServletRequest) {
+            val origin = request.getHeader("Origin")
+            c.allowedOrigins = listOf(origin)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports origin read from headers index and property`() {
+    val code =
+        """
+        fun f(c: CorsConfiguration, headers: HttpHeaders, exchange: ServerWebExchange) {
+            c.addAllowedOriginPattern(headers["Origin"]!!)
+            c.setAllowedOrigins(listOf(exchange.request.headers.origin))
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `does not report an origin validated before use`() {
+    val code =
+        """
+        fun f(c: CorsConfiguration, request: HttpServletRequest) {
+            val origin = request.getHeader("Origin")
+            if (origin in allowed) c.addAllowedOrigin(origin)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports the null origin`() {
+    val code =
+        """
+        fun f(c: CorsConfiguration) { c.addAllowedOrigin("null") }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports plain http origins`() {
+    val code =
+        """
+        fun f(r: CorsRegistry) { r.addMapping("/a").allowedOrigins("http://app.example.com") }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports plain http origin in CrossOrigin`() {
+    val code =
+        """
+        @CrossOrigin(origins = ["http://app.example.com"])
+        @GetMapping("/a")
+        fun a() = "a"
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report https or local http origins`() {
+    val code =
+        """
+        fun f(r: CorsRegistry) {
+            r.addMapping("/a").allowedOrigins("https://app.example.com")
+            r.addMapping("/b").allowedOrigins("http://localhost:3000", "http://127.0.0.1:8080")
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports websocket handler wildcard`() {
+    val code =
+        """
+        fun f(registry: WebSocketHandlerRegistry) { registry.addHandler(handler, "/ws").setAllowedOrigins("*") }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports stomp endpoint wildcard patterns`() {
+    val code =
+        """
+        fun f(registry: StompEndpointRegistry) { registry.addEndpoint("/stomp").setAllowedOriginPatterns("*") }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report websocket default or explicit origin`() {
+    val code =
+        """
+        fun f(registry: StompEndpointRegistry) {
+            registry.addEndpoint("/stomp")
+            registry.addEndpoint("/s2").setAllowedOrigins("https://app.example.com")
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

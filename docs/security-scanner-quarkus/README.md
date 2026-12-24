@@ -30,7 +30,7 @@ plugins {
 }
 
 dependencies {
-  detektPlugins("io.github.makan1869:security-scanner-quarkus:0.1.0")
+  detektPlugins("io.github.makan1869:security-scanner-quarkus:0.0.1")
 }
 ```
 

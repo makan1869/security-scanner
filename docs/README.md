@@ -20,7 +20,7 @@ next to it.
 
 | security-scanner | detekt | Kotlin |
 | --- | --- | --- |
-| 0.1.x | 2.0.0-alpha.8 | 2.5 |
+| 0.0.x | 2.0.0-alpha.8 | 2.5 |
 
 detekt 2 is still in alpha and its rule API can change between alphas, so each release targets one
 specific detekt version.

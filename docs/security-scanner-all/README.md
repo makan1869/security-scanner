@@ -21,7 +21,7 @@ plugins {
 }
 
 dependencies {
-  detektPlugins("io.github.makan1869:security-scanner-all:0.1.0")
+  detektPlugins("io.github.makan1869:security-scanner-all:0.0.1")
 }
 ```
 

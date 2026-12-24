@@ -38,7 +38,7 @@ To try a local build in another project, publish to Maven Local and use the `-SN
 
 ```kotlin
 repositories { mavenLocal() }
-dependencies { detektPlugins("io.github.makan1869:security-scanner-spring:0.1.0-SNAPSHOT") }
+dependencies { detektPlugins("io.github.makan1869:security-scanner-spring:0.0.2-SNAPSHOT") }
 ```
 
 ## Project structure

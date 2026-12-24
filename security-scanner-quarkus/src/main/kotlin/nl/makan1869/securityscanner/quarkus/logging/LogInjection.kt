@@ -11,6 +11,7 @@ import nl.makan1869.securityscanner.psi.isDynamicString
 import nl.makan1869.securityscanner.psi.isLoggerCall
 import nl.makan1869.securityscanner.psi.receiverName
 import nl.makan1869.securityscanner.psi.selectorName
+import nl.makan1869.securityscanner.quarkus.isMessagingHandler
 import nl.makan1869.securityscanner.quarkus.isRequestHandler
 import nl.makan1869.securityscanner.quarkus.userInputParameterNames
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -25,12 +26,12 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
- * Reports request handlers that interpolate or concatenate user input directly into a log message
- * (log injection / log forging). An attacker can add CR/LF characters to forge log lines. Pass the
- * value as a placeholder argument (`infof("user %s", name)`, `infov("user {0}", name)`) or sanitize
- * it first. Values passed through a function whose name contains `sanitize`, `escape`, `encode` or
- * `replace` are not reported. Recognises Quarkus' static `Log`, JBoss Logging and the other loggers
- * of the core rule set.
+ * Reports request handlers, GraphQL operations and WebSocket message handlers that interpolate or
+ * concatenate user input directly into a log message (log injection / log forging). An attacker can
+ * add CR/LF characters to forge log lines. Pass the value as a placeholder argument (`infof("user
+ * %s", name)`, `infov("user {0}", name)`) or sanitize it first. Values passed through a function
+ * whose name contains `sanitize`, `escape`, `encode` or `replace` are not reported. Recognises
+ * Quarkus' static `Log`, JBoss Logging and the other loggers of the core rule set.
  *
  * Noncompliant:
  * ```kotlin
@@ -66,7 +67,7 @@ class LogInjection(config: Config) :
     super.visitCallExpression(expression)
     if (!expression.isLogCall()) return
     val handler = expression.getParentOfType<KtNamedFunction>(strict = true)
-    if (handler == null || !handler.isRequestHandler()) return
+    if (handler == null || !(handler.isRequestHandler() || handler.isMessagingHandler())) return
     val inputs = expression.userInputParameterNames()
     if (expression.messageExpressions().any { it.interpolatesUnsanitized(inputs) }) {
       report(

@@ -2,13 +2,14 @@
 
 # security-scanner-quarkus rules
 
-Rule set `security-scanner-quarkus` with 12 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-quarkus` with 14 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
 - A01:2025 Broken Access Control
   - [OpenRedirect](#openredirect)
   - [PathTraversal](#pathtraversal)
+  - [ServerSideRequestForgery](#serversiderequestforgery)
   - [UnsecuredMutatingEndpoint](#unsecuredmutatingendpoint)
 - A02:2025 Security Misconfiguration
   - [TestSecurityInProductionCode](#testsecurityinproductioncode)
@@ -18,6 +19,7 @@ Rule set `security-scanner-quarkus` with 12 rules, all active by default. For in
 - A05:2025 Injection
   - [QuteTemplateInjection](#qutetemplateinjection)
   - [ReflectedXss](#reflectedxss)
+  - [RegexInjection](#regexinjection)
   - [SqlInjection](#sqlinjection)
 - A06:2025 Insecure Design
   - [MissingRequestBodyValidation](#missingrequestbodyvalidation)
@@ -71,7 +73,7 @@ Source: [`OpenRedirect.kt`](../../security-scanner-quarkus/src/main/kotlin/nl/ma
 
 **File paths should not be built from user input.**
 
-Reports file-system access inside a Quarkus request handler where the path is built from user input (path, query, form or header parameters, the request body, or the file name of an uploaded `FileUpload`). Input such as `../../etc/passwd` escapes the intended directory. Reduce the input to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the resolved path and verify it still starts with the base directory.
+Reports file-system access inside a Quarkus request handler where the path is built from user input (path, query, form or header parameters, the request body, or the file name of an uploaded `FileUpload`). The rule also examines GraphQL operations and WebSocket message handlers. Input such as `../../etc/passwd` escapes the intended directory. Reduce the input to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the resolved path and verify it still starts with the base directory.
 
 **Noncompliant**
 
@@ -101,6 +103,38 @@ fun download(@PathParam("name") name: String) = File(baseDir, FilenameUtils.getN
 Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#pathtraversal)
 
 Source: [`PathTraversal.kt`](../../security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/accesscontrol/PathTraversal.kt)
+
+### ServerSideRequestForgery
+
+**Outgoing request URLs should not come from user input.**
+
+Reports outgoing HTTP requests inside a Quarkus resource method, Reactive Routes handler, GraphQL operation or WebSocket message handler where user input chooses the URL. An attacker can make the server call internal services or cloud metadata endpoints (server-side request forgery). The rule examines `baseUri(..)` and `baseUrl(..)` of `QuarkusRestClientBuilder` and `RestClientBuilder`, `target(..)` of a JAX-RS client, the Vert.x `getAbs`, `postAbs` and `requestAbs` methods, `HttpRequest.newBuilder(..)`, `URL(..).openConnection()`, `Request.Builder().url(..)` of OkHttp and the Apache `HttpGet`, `HttpPost`, `HttpPut` and `HttpDelete` constructors. A URL with a fixed scheme and host is not reported. A function that checks the value against an allow-list is not reported. Use a fixed base URL, and let the user choose only a path variable or a key. Otherwise, check the host against an allow-list. See the OWASP Server-Side Request Forgery Prevention Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+@GET
+fun fetch(@QueryParam("url") url: String) =
+    QuarkusRestClientBuilder.newBuilder().baseUri(URI.create(url)).build(Api::class.java)
+
+@GET
+fun proxy(@QueryParam("url") url: String) = webClient.getAbs(url).send()
+```
+
+**Compliant**
+
+```kotlin
+@GET
+fun item(@QueryParam("id") id: String) = webClient.getAbs("https://api.example.com/items/" + id).send()
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#serversiderequestforgery)
+
+Source: [`ServerSideRequestForgery.kt`](../../security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/accesscontrol/ServerSideRequestForgery.kt)
 
 ### UnsecuredMutatingEndpoint
 
@@ -308,6 +342,34 @@ Same rule name in: [security-scanner-core](../security-scanner-core/rules.md#ref
 
 Source: [`ReflectedXss.kt`](../../security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/injection/ReflectedXss.kt)
 
+### RegexInjection
+
+**Regular expression patterns should not come from user input.**
+
+Reports regular expressions that user input defines inside a Quarkus resource method, Reactive Routes handler, GraphQL operation or WebSocket message handler. The rule examines `Regex(x)`, `x.toRegex()`, `Pattern.compile(x)`, `Pattern.matches(x, ..)` and `text.matches(x)` on a `String`. An attacker can send a pattern with catastrophic backtracking (ReDoS) and use all CPU time. The pattern can also expose data. Match the input as text with `Regex.escape(x)`, `Pattern.quote(x)` or `RegexOption.LITERAL`. Do not report user input that is the subject of a match. See the OWASP Denial of Service Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+@GET
+fun search(@QueryParam("q") q: String) = items.filter { Regex(q).containsMatchIn(it) }
+```
+
+**Compliant**
+
+```kotlin
+@GET
+fun search(q: String) = items.filter { Regex(Regex.escape(q)).containsMatchIn(it) }
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#regexinjection)
+
+Source: [`RegexInjection.kt`](../../security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/injection/RegexInjection.kt)
+
 ### SqlInjection
 
 **SQL queries should not be built from dynamic strings.**
@@ -382,7 +444,7 @@ Source: [`MissingRequestBodyValidation.kt`](../../security-scanner-quarkus/src/m
 
 **User input should not be interpolated into log messages.**
 
-Reports request handlers that interpolate or concatenate user input directly into a log message (log injection / log forging). An attacker can add CR/LF characters to forge log lines. Pass the value as a placeholder argument (`infof("user %s", name)`, `infov("user {0}", name)`) or sanitize it first. Values passed through a function whose name contains `sanitize`, `escape`, `encode` or `replace` are not reported. Recognises Quarkus' static `Log`, JBoss Logging and the other loggers of the core rule set.
+Reports request handlers, GraphQL operations and WebSocket message handlers that interpolate or concatenate user input directly into a log message (log injection / log forging). An attacker can add CR/LF characters to forge log lines. Pass the value as a placeholder argument (`infof("user %s", name)`, `infov("user {0}", name)`) or sanitize it first. Values passed through a function whose name contains `sanitize`, `escape`, `encode` or `replace` are not reported. Recognises Quarkus' static `Log`, JBoss Logging and the other loggers of the core rule set.
 
 **Noncompliant**
 

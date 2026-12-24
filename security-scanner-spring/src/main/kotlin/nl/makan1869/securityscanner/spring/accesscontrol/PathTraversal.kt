@@ -30,8 +30,10 @@ private val RESOLVE_METHODS = setOf("resolve", "resolveSibling")
  * Reports file-system access inside a Spring request handler or Spring Shell command
  * (`@ShellMethod` or `@Command`, whose parameters are typed in by whoever can reach the shell)
  * where the path is built from user input (request parameters, path variables, or the original name
- * of an uploaded file). Input such as `../../etc/passwd` escapes the intended directory. Reduce the
- * input to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the
+ * of an uploaded file). The rule also examines Spring for GraphQL handlers (`@QueryMapping`) and
+ * STOMP message handlers (`@MessageMapping`). In these handlers, `@Argument` and payload parameters
+ * are user input. Input such as `../../etc/passwd` escapes the intended directory. Reduce the input
+ * to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the
  * resolved path and verify it still starts with the base directory.
  *
  * Noncompliant:
@@ -60,7 +62,8 @@ class PathTraversal(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    val userInput = expression.handlerUserInput(includeShell = true) ?: return
+    val userInput =
+        expression.handlerUserInput(includeShell = true, includeMessaging = true) ?: return
     val ancestors = expression.parents.toList()
     val coveredElsewhere =
         ancestors.any { it is KtExpression && it.isFileNameReduction() } ||

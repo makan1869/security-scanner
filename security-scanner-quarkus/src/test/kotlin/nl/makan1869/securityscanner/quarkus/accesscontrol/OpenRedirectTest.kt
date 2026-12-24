@@ -153,4 +153,20 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `does not report redirects in GraphQL or WebSocket handlers`() {
+    val code =
+        """
+        import org.eclipse.microprofile.graphql.Query
+        class A {
+            @Query
+            fun go(next: String) = Response.seeOther(URI.create(next)).build()
+            @OnTextMessage
+            fun go2(next: String) = Response.temporaryRedirect(URI.create(next)).build()
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

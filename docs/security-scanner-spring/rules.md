@@ -2,7 +2,7 @@
 
 # security-scanner-spring rules
 
-Rule set `security-scanner-spring` with 39 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-spring` with 41 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
@@ -14,6 +14,7 @@ Rule set `security-scanner-spring` with 39 rules, all active by default. For ins
   - [PathTraversal](#pathtraversal)
   - [PermitAllOnAnyRequest](#permitallonanyrequest)
   - [PermitAllOnMutatingHandler](#permitallonmutatinghandler)
+  - [ServerSideRequestForgery](#serversiderequestforgery)
   - [ShellCommandWithoutAvailability](#shellcommandwithoutavailability)
   - [UnprotectedRepositoryRestResource](#unprotectedrepositoryrestresource)
 - A02:2025 Security Misconfiguration
@@ -33,6 +34,7 @@ Rule set `security-scanner-spring` with 39 rules, all active by default. For ins
   - [NoSqlInjection](#nosqlinjection)
   - [RedisScriptInjection](#redisscriptinjection)
   - [ReflectedXss](#reflectedxss)
+  - [RegexInjection](#regexinjection)
   - [SpelInjection](#spelinjection)
   - [SqlInjection](#sqlinjection)
   - [UnsafeJpaSort](#unsafejpasort)
@@ -201,7 +203,7 @@ Source: [`OpenRedirect.kt`](../../security-scanner-spring/src/main/kotlin/nl/mak
 
 **File paths should not be built from user input.**
 
-Reports file-system access inside a Spring request handler or Spring Shell command (`@ShellMethod` or `@Command`, whose parameters are typed in by whoever can reach the shell) where the path is built from user input (request parameters, path variables, or the original name of an uploaded file). Input such as `../../etc/passwd` escapes the intended directory. Reduce the input to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the resolved path and verify it still starts with the base directory.
+Reports file-system access inside a Spring request handler or Spring Shell command (`@ShellMethod` or `@Command`, whose parameters are typed in by whoever can reach the shell) where the path is built from user input (request parameters, path variables, or the original name of an uploaded file). The rule also examines Spring for GraphQL handlers (`@QueryMapping`) and STOMP message handlers (`@MessageMapping`). In these handlers, `@Argument` and payload parameters are user input. Input such as `../../etc/passwd` escapes the intended directory. Reduce the input to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the resolved path and verify it still starts with the base directory.
 
 **Noncompliant**
 
@@ -300,6 +302,38 @@ fun health() = "ok"
 | `active` | `true` | Whether the rule is enabled. |
 
 Source: [`PermitAllOnMutatingHandler.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/PermitAllOnMutatingHandler.kt)
+
+### ServerSideRequestForgery
+
+**Outgoing request URLs should not come from user input.**
+
+Reports outgoing HTTP requests inside a Spring handler where user input chooses the URL. The handler can be a request handler, a Spring for GraphQL handler, a STOMP message handler or a Spring Shell command. An attacker can make the server call internal services or cloud metadata endpoints (server-side request forgery). The rule examines the first argument of `RestTemplate` methods, `uri(..)` and `baseUrl(..)` of `RestClient` and `WebClient`, `WebClient.create(..)`, `HttpRequest.newBuilder(..)`, `URL(..).openConnection()`, `Request.Builder().url(..)` of OkHttp and the Apache `HttpGet`, `HttpPost`, `HttpPut` and `HttpDelete` constructors. User input in the variables of a URI template is not reported. A URL with a fixed scheme and host is not reported. A function that checks the value against an allow-list is not reported. Use a fixed base URL, and let the user choose only a path variable or a key. Otherwise, check the host against an allow-list. See the OWASP Server-Side Request Forgery Prevention Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+@GetMapping("/fetch")
+fun fetch(@RequestParam url: String) = restTemplate.getForObject(url, String::class.java)
+
+@GetMapping("/proxy")
+fun proxy(@RequestParam target: String) = webClient.get().uri(target).retrieve()
+```
+
+**Compliant**
+
+```kotlin
+@GetMapping("/item")
+fun item(@RequestParam id: String) =
+    restTemplate.getForObject("https://api.example.com/items/{id}", String::class.java, id)
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Same rule name in: [security-scanner-quarkus](../security-scanner-quarkus/rules.md#serversiderequestforgery)
+
+Source: [`ServerSideRequestForgery.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/accesscontrol/ServerSideRequestForgery.kt)
 
 ### ShellCommandWithoutAvailability
 
@@ -826,6 +860,34 @@ Same rule name in: [security-scanner-core](../security-scanner-core/rules.md#ref
 
 Source: [`ReflectedXss.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/ReflectedXss.kt)
 
+### RegexInjection
+
+**Regular expression patterns should not come from user input.**
+
+Reports regular expressions that user input defines inside a Spring handler. The handler can be a request handler, a Spring for GraphQL handler, a STOMP message handler or a Spring Shell command. The rule examines `Regex(x)`, `x.toRegex()`, `Pattern.compile(x)`, `Pattern.matches(x, ..)` and `text.matches(x)` on a `String`. An attacker can send a pattern with catastrophic backtracking (ReDoS) and use all CPU time. The pattern can also expose data. Match the input as text with `Regex.escape(x)`, `Pattern.quote(x)` or `RegexOption.LITERAL`. Do not report user input that is the subject of a match. See the OWASP Denial of Service Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+@GetMapping("/search")
+fun search(@RequestParam q: String) = items.filter { Regex(q).containsMatchIn(it) }
+```
+
+**Compliant**
+
+```kotlin
+@GetMapping("/search")
+fun search(q: String) = items.filter { Regex(Regex.escape(q)).containsMatchIn(it) }
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Same rule name in: [security-scanner-quarkus](../security-scanner-quarkus/rules.md#regexinjection)
+
+Source: [`RegexInjection.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/RegexInjection.kt)
+
 ### SpelInjection
 
 **SpEL expressions should not be built from input.**
@@ -1236,7 +1298,7 @@ Source: [`UnsafeDeserialization.kt`](../../security-scanner-spring/src/main/kotl
 
 **User input should not be interpolated into log messages.**
 
-Reports request handlers and Spring Shell commands (`@ShellMethod` or `@Command`) that interpolate or concatenate user input directly into a log message (log injection / log forging). An attacker can add CR/LF characters to forge log lines. Pass the value as a parameter of a structured logging call, or sanitize it first. Parameterized placeholders (`{}`) are not reported, to keep the noise low. Values passed through a function whose name contains `sanitize`, `escape`, `encode` or `replace` are not reported.
+Reports request handlers, Spring Shell commands (`@ShellMethod` or `@Command`), Spring for GraphQL handlers and STOMP message handlers (`@MessageMapping`) that interpolate or concatenate user input directly into a log message (log injection / log forging). An attacker can add CR/LF characters to forge log lines. Pass the value as a parameter of a structured logging call, or sanitize it first. Parameterized placeholders (`{}`) are not reported, to keep the noise low. Values passed through a function whose name contains `sanitize`, `escape`, `encode` or `replace` are not reported.
 
 **Noncompliant**
 

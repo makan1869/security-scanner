@@ -122,4 +122,22 @@ class ReflectedXssTest {
             .trimIndent()
     assertThat(lint(code)).isEmpty()
   }
+
+  @Test
+  fun `does not report HTML built in GraphQL or message handlers`() {
+    val code =
+        """
+        @RestController
+        class C {
+            @QueryMapping
+            @ResponseBody
+            fun hello(@Argument name: String) = "<h1>Hello ${'$'}{name}</h1>"
+            @MessageMapping("/hello")
+            @ResponseBody
+            fun hi(@Payload name: String) = "<b>${'$'}{name}</b>"
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

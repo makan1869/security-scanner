@@ -100,18 +100,68 @@ internal val KtParameter.typeName: String?
     return userType?.referencedName
   }
 
+/** WebSocket message handler annotations (Quarkus WebSockets Next and Jakarta WebSocket). */
+internal val WEBSOCKET_MESSAGE_ANNOTATIONS: Set<String> =
+    setOf("OnTextMessage", "OnBinaryMessage", "OnMessage")
+
 /**
- * Names of the parameters of the enclosing request handler that carry user input: parameters with a
- * request-binding annotation and the request body parameter.
+ * SmallRye GraphQL handler annotations. They need a GraphQL import, because the names are common.
+ */
+internal val GRAPHQL_ANNOTATIONS: Set<String> = setOf("Query", "Mutation")
+
+private val GRAPHQL_PACKAGES = listOf("org.eclipse.microprofile.graphql", "io.smallrye.graphql")
+
+// Parameter types of messaging handlers that the framework injects. They carry no client data.
+private val MESSAGING_CONTEXT_TYPES: Set<String> =
+    setOf(
+        "WebSocketConnection",
+        "WebSocketClientConnection",
+        "HandshakeRequest",
+        "Session",
+        "CloseReason",
+        "EndpointConfig",
+        "Throwable",
+        "Exception",
+        "DataFetchingEnvironment",
+        "Context",
+    )
+
+/**
+ * `true` for a SmallRye GraphQL operation: `@Query` or `@Mutation` in a file with a GraphQL import.
+ */
+internal fun KtNamedFunction.isGraphQlOperation(): Boolean =
+    hasAnnotation(*GRAPHQL_ANNOTATIONS.toTypedArray()) &&
+        containingKtFile.importDirectives.any { directive ->
+          GRAPHQL_PACKAGES.any { directive.importPath?.pathStr?.startsWith(it) == true }
+        }
+
+/**
+ * `true` for a GraphQL operation or a WebSocket message handler. The client sends their parameters,
+ * but the handler does not produce an HTTP response.
+ */
+internal fun KtNamedFunction.isMessagingHandler(): Boolean =
+    isGraphQlOperation() || hasAnnotation(*WEBSOCKET_MESSAGE_ANNOTATIONS.toTypedArray())
+
+/**
+ * Names of the parameters of the enclosing function that carry user input. For a request handler,
+ * these are the parameters with a request-binding annotation and the request body parameter. For a
+ * GraphQL operation or WebSocket message handler, these are all parameters except the ones that the
+ * framework injects and the `@Source` parameter of a GraphQL field resolver.
  */
 internal fun PsiElement.userInputParameterNames(): Set<String> {
-  val function = getParentOfType<KtNamedFunction>(strict = false)?.takeIf { it.isRequestHandler() }
-  return function
-      ?.valueParameters
-      ?.filter {
-        it.annotationNames.any(REQUEST_PARAMETER_ANNOTATIONS::contains) ||
-            it == function.bodyParameter
+  val function = getParentOfType<KtNamedFunction>(strict = false) ?: return emptySet()
+  val parameters =
+      when {
+        function.isRequestHandler() ->
+            function.valueParameters.filter {
+              it.annotationNames.any(REQUEST_PARAMETER_ANNOTATIONS::contains) ||
+                  it == function.bodyParameter
+            }
+        function.isMessagingHandler() ->
+            function.valueParameters.filter {
+              "Source" !in it.annotationNames && it.typeName !in MESSAGING_CONTEXT_TYPES
+            }
+        else -> emptyList()
       }
-      ?.mapNotNullTo(mutableSetOf()) { it.name }
-      .orEmpty()
+  return parameters.mapNotNullTo(mutableSetOf()) { it.name }
 }

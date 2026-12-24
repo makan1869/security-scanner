@@ -4,6 +4,7 @@ import com.intellij.psi.PsiElement
 import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
+import nl.makan1869.securityscanner.quarkus.isMessagingHandler
 import nl.makan1869.securityscanner.quarkus.isRequestHandler
 import nl.makan1869.securityscanner.quarkus.typeName
 import nl.makan1869.securityscanner.quarkus.userInputParameterNames
@@ -77,11 +78,16 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
 /**
  * The user input available at this element, or `null` when the element is not inside a Quarkus
  * request handler (a JAX-RS resource method or Reactive Routes handler). [skip] selects local
- * initializers that must not be treated as derived user input.
+ * initializers that must not be treated as derived user input. With [includeMessaging], GraphQL
+ * operations and WebSocket message handlers count as handlers too. Rules about the HTTP response
+ * keep this flag off.
  */
-internal fun PsiElement.handlerUserInput(skip: (KtExpression) -> Boolean = { false }): UserInput? {
+internal fun PsiElement.handlerUserInput(
+    includeMessaging: Boolean = false,
+    skip: (KtExpression) -> Boolean = { false },
+): UserInput? {
   var function = getParentOfType<KtNamedFunction>(strict = false)
-  while (function != null && !function.isRequestHandler()) {
+  while (function != null && !function.isHandler(includeMessaging)) {
     function = function.getParentOfType<KtNamedFunction>(strict = true)
   }
   function ?: return null
@@ -113,3 +119,6 @@ private fun KtExpression.receiverText(): String? =
     ((this as? KtDotQualifiedExpression)?.receiverExpression
             ?: (this as? KtSafeQualifiedExpression)?.receiverExpression)
         ?.text
+
+private fun KtNamedFunction.isHandler(includeMessaging: Boolean): Boolean =
+    isRequestHandler() || includeMessaging && isMessagingHandler()

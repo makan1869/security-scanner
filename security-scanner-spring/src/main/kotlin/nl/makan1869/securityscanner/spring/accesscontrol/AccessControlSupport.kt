@@ -7,8 +7,9 @@ import nl.makan1869.securityscanner.psi.receiverExpression
 import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
 import nl.makan1869.securityscanner.spring.REQUEST_MAPPING_ANNOTATIONS
-import nl.makan1869.securityscanner.spring.REQUEST_PARAMETER_ANNOTATIONS
+import nl.makan1869.securityscanner.spring.isMessagingHandler
 import nl.makan1869.securityscanner.spring.isShellCommand
+import nl.makan1869.securityscanner.spring.userInputParameters
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
@@ -73,11 +74,16 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
 /**
  * The user input available at this element, or `null` when the element is not inside a Spring
  * request handler (a function annotated with a request mapping annotation). With [includeShell],
- * Spring Shell commands count as handlers too, and all their parameters are user input.
+ * Spring Shell commands count as handlers too, and all their parameters are user input. With
+ * [includeMessaging], Spring for GraphQL and STOMP message handlers count as well. Rules about the
+ * HTTP response keep both flags off.
  */
-internal fun PsiElement.handlerUserInput(includeShell: Boolean = false): UserInput? {
+internal fun PsiElement.handlerUserInput(
+    includeShell: Boolean = false,
+    includeMessaging: Boolean = false,
+): UserInput? {
   var function = getParentOfType<KtNamedFunction>(strict = false)
-  while (function != null && !function.isHandler(includeShell)) {
+  while (function != null && !function.isHandler(includeShell, includeMessaging)) {
     function = function.getParentOfType<KtNamedFunction>(strict = true)
   }
   function ?: return null
@@ -90,10 +96,7 @@ internal fun PsiElement.handlerUserInput(includeShell: Boolean = false): UserInp
             it.typeReference?.text?.substringAfterLast('.')?.trimEnd('?') in MULTIPART_TYPES
           }
           .mapNotNullTo(mutableSetOf()) { it.name }
-  val parameters =
-      named
-          .filter { shell || it.hasAnnotation(*REQUEST_PARAMETER_ANNOTATIONS.toTypedArray()) }
-          .mapNotNullTo(mutableSetOf()) { it.name }
+  val parameters = function.userInputParameters().mapNotNullTo(mutableSetOf()) { it.name }
   parameters -= uploads
   return UserInput(parameters, uploads).apply { propagateThrough(function) }
 }
@@ -119,5 +122,7 @@ internal fun KtExpression.receiverText(): String? =
             ?: (this as? KtSafeQualifiedExpression)?.receiverExpression)
         ?.text
 
-private fun KtNamedFunction.isHandler(includeShell: Boolean): Boolean =
-    hasAnnotation(*REQUEST_MAPPING_ANNOTATIONS.toTypedArray()) || includeShell && isShellCommand()
+private fun KtNamedFunction.isHandler(includeShell: Boolean, includeMessaging: Boolean): Boolean =
+    hasAnnotation(*REQUEST_MAPPING_ANNOTATIONS.toTypedArray()) ||
+        includeShell && isShellCommand() ||
+        includeMessaging && isMessagingHandler()

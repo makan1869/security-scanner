@@ -49,9 +49,10 @@ private val FILES_METHODS =
 /**
  * Reports file-system access inside a Quarkus request handler where the path is built from user
  * input (path, query, form or header parameters, the request body, or the file name of an uploaded
- * `FileUpload`). Input such as `../../etc/passwd` escapes the intended directory. Reduce the input
- * to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the
- * resolved path and verify it still starts with the base directory.
+ * `FileUpload`). The rule also examines GraphQL operations and WebSocket message handlers. Input
+ * such as `../../etc/passwd` escapes the intended directory. Reduce the input to a plain file name
+ * (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the resolved path and verify
+ * it still starts with the base directory.
  *
  * Noncompliant:
  * ```kotlin
@@ -78,7 +79,8 @@ class PathTraversal(config: Config) :
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
     if (!expression.isFileSystemSink()) return
-    val userInput = expression.handlerUserInput { it.containsSink() } ?: return
+    val userInput =
+        expression.handlerUserInput(includeMessaging = true) { it.containsSink() } ?: return
     val ancestors = expression.parents.toList()
     val coveredElsewhere =
         ancestors.any { it is KtExpression && it.isFileNameReduction() } ||

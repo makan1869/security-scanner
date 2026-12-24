@@ -131,4 +131,44 @@ class LogInjectionTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `reports user input interpolated in a GraphQL handler`() {
+    val code =
+        """
+        @QueryMapping
+        fun book(@Argument id: String): String {
+            log.info("Looking up ${'$'}{id}")
+            return id
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports user input interpolated in a message handler`() {
+    val code =
+        """
+        @MessageMapping("/chat")
+        fun chat(@Payload text: String) {
+            log.info("Got " + text)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report a message handler with a placeholder`() {
+    val code =
+        """
+        @MessageMapping("/chat")
+        fun chat(@Payload text: String) {
+            log.info("Got {}", text)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

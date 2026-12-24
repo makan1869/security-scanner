@@ -46,10 +46,12 @@ dependencies { detektPlugins("io.github.makan1869:security-scanner-spring:0.0.2-
 The build verifies the SHA-256 checksum of each dependency against
 `gradle/verification-metadata.xml`. The build fails if a checksum is missing or wrong.
 
-When you add or update a dependency or a Gradle plugin, update the checksums:
+When you add or update a dependency or a Gradle plugin, update the checksums. Use an empty
+Gradle user home, so that Gradle reads all POM files as on CI:
 
 ```shell
-./gradlew --write-verification-metadata sha256 help check publishToMavenLocal
+GRADLE_USER_HOME="$(mktemp -d)" ./gradlew --write-verification-metadata sha256 \
+  help check publishToMavenLocal
 ```
 
 Examine the changes in `gradle/verification-metadata.xml` before you commit them. Dependabot

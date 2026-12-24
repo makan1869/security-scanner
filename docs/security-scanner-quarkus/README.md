@@ -11,10 +11,15 @@ The rules know:
   `@FormParam`, `@HeaderParam`, `@CookieParam`, `@BeanParam`, the Quarkus REST variants
   (`@RestPath`, `@RestQuery`, `@RestForm` and others), `@Param` / `@Body`, the request body parameter and
   `FileUpload.fileName()`.
+- **SmallRye GraphQL and WebSockets:** parameters of `@Query` and `@Mutation` functions, and of
+  `@OnTextMessage`, `@OnBinaryMessage` and `@OnMessage` functions, are also user input.
 - **Quarkus Security:** `@RolesAllowed`, `@Authenticated`, `@PermissionsAllowed`, `@PermitAll`,
   `@DenyAll`, quarkus-security-jpa `@Password`, `BcryptUtil` and `@TestSecurity`.
 - **Data access:** Hibernate ORM / Reactive with Panache (`Person.find(...)`, repositories) and
   the Vert.x reactive SQL client (`pool.query(...)`, `preparedQuery(...)`).
+- **HTTP clients:** the Quarkus REST client, the Vert.x `WebClient` and JAX-RS client targets
+  that use URLs from user input (server-side request forgery).
+- Regular expressions from user input.
 - **Qute** templates (`Qute.fmt`, `Engine.parse`, `RawString`), MicroProfile Config
   (`@ConfigProperty`, `@ConfigMapping` / `@WithDefault`), `ExceptionMapper` and
   `@ServerExceptionMapper`, Quarkus `Log` and JBoss Logging.

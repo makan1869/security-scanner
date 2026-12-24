@@ -3,14 +3,20 @@
 OWASP Top 10 checks for plain Kotlin or JVM code. The rules know the JDK and common libraries.
 They do not know application frameworks:
 
-- JDK cryptography and TLS: `MessageDigest`, `Cipher`, `SecretKeySpec`, `SecureRandom`, trust
-  managers and hostname verifiers (and the helpers of Apache HttpClient, OkHttp and Netty).
-- JDBC, JPA and Hibernate queries, and jOOQ queries; OS commands; JNDI LDAP; XML parsers (XXE).
+- JDK cryptography: `MessageDigest`, `Cipher`, `SecretKeySpec`, `SecureRandom`, key sizes, PBKDF2
+  and BCrypt parameters, hardcoded secrets and keys, and comparisons of MAC values.
+- TLS: weak protocols and cipher suites, trust managers and hostname verifiers (also Apache
+  HttpClient, OkHttp, Netty and Vert.x), gRPC channels without TLS, and database URLs without TLS.
+- Injection: JDBC, JPA, Hibernate, jOOQ, Querydsl, Exposed and Cassandra queries; MongoDB and
+  Elasticsearch queries; OS commands; JNDI LDAP; XPath; template engines (FreeMarker, Velocity,
+  Handlebars, Pebble, Jinjava); script engines, Groovy, EL, MVEL and OGNL; Bean Validation messages.
+- XML parsers (XXE), JAXB, and archive extraction (zip slip).
 - Deserialization: `ObjectInputStream`, `XMLDecoder`, XStream, Jackson default typing, snakeyaml,
   Kryo.
-- JWT libraries: jjwt, auth0 java-jwt, Nimbus JOSE.
-- Logs of sensitive data, and security exceptions that the code ignores.
-- Gradle Kotlin DSL build scripts: insecure repositories and dynamic dependency versions.
+- JWT libraries (jjwt, auth0 java-jwt, Nimbus JOSE), SAML libraries, sessions and cookies of the
+  Servlet API, and CORS headers that the code sets.
+- Logs of sensitive data and of whole requests, and security exceptions that the code ignores.
+- Gradle Kotlin DSL build scripts: insecure repositories, remote scripts and dynamic versions.
 
 **Rules:** [rules.md](rules.md) &middot; rule set id: `security-scanner-core`
 

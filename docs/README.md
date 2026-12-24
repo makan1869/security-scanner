@@ -8,7 +8,7 @@ the [OWASP Top 10 (2025)](https://owasp.org/Top10/2025/) in Kotlin code.
 | Module | Use for | Usage | Rules |
 | --- | --- | --- | --- |
 | `security-scanner-core` | Any Kotlin or JVM project, without checks for a framework | [usage](security-scanner-core/README.md) | [rules](security-scanner-core/rules.md) |
-| `security-scanner-spring` | Spring Framework, Spring Boot, Spring Security, Spring Data and Spring Shell applications | [usage](security-scanner-spring/README.md) | [rules](security-scanner-spring/rules.md) |
+| `security-scanner-spring` | Spring Framework, Spring Boot, Spring Security, Spring Data, Spring for GraphQL, Spring messaging and Spring Shell applications | [usage](security-scanner-spring/README.md) | [rules](security-scanner-spring/rules.md) |
 | `security-scanner-quarkus` | Quarkus applications | [usage](security-scanner-quarkus/README.md) | [rules](security-scanner-quarkus/rules.md) |
 | `security-scanner-all` | Projects that use more than one framework, or all rules | [usage](security-scanner-all/README.md) | all of the rules above |
 

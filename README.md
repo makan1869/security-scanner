@@ -27,9 +27,9 @@ injection. Use bind parameters (? / :name) and pass the values separately. [SqlI
 
 | Module | For | Docs |
 | --- | --- | --- |
-| `security-scanner-core` | Any Kotlin or JVM code: cryptography, TLS, JDBC/JPA, XML, deserialization, JWT, logging, Gradle build scripts | [usage](docs/security-scanner-core/README.md) &middot; [rules](docs/security-scanner-core/rules.md) |
-| `security-scanner-spring` | Spring Framework, Boot, Security, Data (JPA, REST, MongoDB, Elasticsearch, Redis) and Shell (includes core) | [usage](docs/security-scanner-spring/README.md) &middot; [rules](docs/security-scanner-spring/rules.md) |
-| `security-scanner-quarkus` | Quarkus REST, Quarkus Security, Panache, Qute (includes core) | [usage](docs/security-scanner-quarkus/README.md) &middot; [rules](docs/security-scanner-quarkus/rules.md) |
+| `security-scanner-core` | Any Kotlin or JVM code: cryptography, TLS, injection (SQL, NoSQL, XPath, templates, code), XML, archives, deserialization, JWT, SAML, logging, Gradle build scripts | [usage](docs/security-scanner-core/README.md) &middot; [rules](docs/security-scanner-core/rules.md) |
+| `security-scanner-spring` | Spring Framework, Boot, Security, Data (JPA, REST, MongoDB, Elasticsearch, Redis), GraphQL, messaging and Shell (includes core) | [usage](docs/security-scanner-spring/README.md) &middot; [rules](docs/security-scanner-spring/rules.md) |
+| `security-scanner-quarkus` | Quarkus REST, Quarkus Security, Panache, Qute, SmallRye GraphQL, WebSockets (includes core) | [usage](docs/security-scanner-quarkus/README.md) &middot; [rules](docs/security-scanner-quarkus/rules.md) |
 | `security-scanner-all` | All of the above | [usage](docs/security-scanner-all/README.md) |
 
 All artifacts are on Maven Central under `io.github.makan1869`. They need detekt

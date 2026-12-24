@@ -14,6 +14,9 @@ The rules know:
 - **Spring MVC / WebFlux request handlers:** functions with the annotations `@GetMapping`, `@PostMapping`,
   `@RequestMapping` and others, and the parameters that carry user input (`@RequestParam`, `@PathVariable`,
   `@RequestBody`, `@RequestHeader`, `@CookieValue`, `@ModelAttribute`, multipart file names).
+- **Spring for GraphQL and Spring messaging:** `@Argument` parameters of `@QueryMapping` and
+  `@MutationMapping` functions, and `@Payload` parameters of `@MessageMapping` functions, are also
+  user input.
 - **Spring Shell commands:** parameters of `@ShellMethod` and `@Command` functions are also user input.
   They come from the person who types the command, possibly over SSH. Commands that change state
   need an availability check.
@@ -22,9 +25,14 @@ The rules know:
 - **Spring Data:** JPA (`JpaSort.unsafe`, entities that code binds directly from requests), Spring Data REST
   (`@RepositoryRestResource`), MongoDB (`BasicQuery`, `Document.parse`, `$where`, `regex`),
   Elasticsearch (`StringQuery`, `wrapperQuery`) and Redis (`RedisScript`, `eval`).
-- SpEL, Spring Security Crypto (`PasswordEncoder`s, `Encryptors`), Spring Session cookies,
-  Actuator, `@Value` defaults, `@ExceptionHandler` and `@ControllerAdvice`, and the Redis and
-  remoting serializers of Spring.
+- **HTTP clients:** `RestTemplate`, `WebClient` and `RestClient` calls to URLs from user input
+  (server-side request forgery).
+- **Headers, sessions and OAuth2:** weak Content-Security-Policy and HSTS values, logout and
+  session settings, remember-me cookies, OAuth2 grant types and redirect URIs.
+- SpEL, view names (Thymeleaf), regular expressions from user input, Spring Security Crypto
+  (`PasswordEncoder`s and their parameters, `Encryptors`), Spring Session cookies, Actuator,
+  `@Value` defaults, `@ExceptionHandler` and `@ControllerAdvice`, and the Redis and remoting
+  serializers of Spring.
 
 **Rules:** [rules.md](rules.md) &middot; rule set id: `security-scanner-spring` (plus
 `security-scanner-core`)

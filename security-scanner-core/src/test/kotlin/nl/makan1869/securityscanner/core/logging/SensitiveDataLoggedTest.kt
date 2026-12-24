@@ -98,4 +98,54 @@ class SensitiveDataLoggedTest {
     val code = """fun f(pin: String, token: String) { log.info("x " + pin + token) }"""
     assertThat(custom.lint(code, compile = false)).hasSize(1)
   }
+
+  @Test
+  fun `reports whole request data`() {
+    val statements =
+        listOf(
+            """log.info("p {}", request.parameterMap)""",
+            """log.info("p {}", request.getParameterMap())""",
+            """log.info("body {}", request.reader.readText())""",
+            """log.info("in {}", request.inputStream)""",
+            """log.info("req {}", request)""",
+            """log.info("req ${'$'}request")""",
+            """log.info("req " + request)""",
+            """logger.info { "params ${'$'}{request.parameterMap}" }""",
+            """log.info("h {}", headers)""",
+            """log.info("h {}", servletRequest.getInputStream())""",
+        )
+    statements.forEach { statement ->
+      val code =
+          """
+          fun f(request: HttpServletRequest, headers: HttpHeaders, servletRequest: ServletRequest) {
+              $statement
+          }
+          """
+              .trimIndent()
+      assertThat(rule.lint(code, compile = false)).describedAs(statement).hasSize(1)
+    }
+  }
+
+  @Test
+  fun `does not report harmless request data or undeclared receivers`() {
+    val statements =
+        listOf(
+            """log.info("ua {}", request.getHeader("User-Agent"))""",
+            """log.info("uri {}", request.requestURI)""",
+            """log.info("m {}", request.method)""",
+            """log.info("m {}", describe(request))""",
+            """log.info("p {}", other.parameterMap)""",
+            """log.info("p {}", map)""",
+        )
+    statements.forEach { statement ->
+      val code =
+          """
+          fun f(request: HttpServletRequest, other: Foo, map: Map<String, String>) {
+              $statement
+          }
+          """
+              .trimIndent()
+      assertThat(rule.lint(code, compile = false)).describedAs(statement).isEmpty()
+    }
+  }
 }

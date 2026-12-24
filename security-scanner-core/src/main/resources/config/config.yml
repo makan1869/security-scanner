@@ -1,5 +1,10 @@
 security-scanner-core:
   active: true
+  # A01 Broken Access Control
+  PermissiveCorsHeader:
+    active: true
+  ZipSlip:
+    active: true
   # A02 Security Misconfiguration
   GrpcPlaintextTransport:
     active: true
@@ -32,6 +37,9 @@ security-scanner-core:
     excludes: ['**/test/**', '**/testFixtures/**', '**/*Test.kt', '**/*Tests.kt']
     secretNamePattern: '(?i).*(password|passwd|pwd|secret|apikey|api_key|accesskey|access_key|privatekey|private_key|token|credential|signingkey|jwtkey).*'
     ignoredNamePattern: '(?i).*(_param|param|_header|header|_field|field|_key_name|keyname|name|claim|attribute|prefix|suffix|url|uri|endpoint|path|label|message|regex|pattern|type|encoder|expiration|expiry)$'
+  InsecureDatabaseConnection:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**', '**/*Test.kt', '**/*Tests.kt']
   InsecureRandomForSecurity:
     active: true
     securitySensitiveNamePattern: '(?i).*(token|password|secret|nonce|salt|otp|key|session|csrf|reset|activation|verification|invite|apikey|jti).*'

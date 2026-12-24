@@ -2,10 +2,13 @@
 
 # security-scanner-core rules
 
-Rule set `security-scanner-core` with 30 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-core` with 33 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
+- A01:2025 Broken Access Control
+  - [PermissiveCorsHeader](#permissivecorsheader)
+  - [ZipSlip](#zipslip)
 - A02:2025 Security Misconfiguration
   - [GrpcPlaintextTransport](#grpcplaintexttransport)
   - [InsecureCookie](#insecurecookie)
@@ -14,6 +17,7 @@ Rule set `security-scanner-core` with 30 rules, all active by default. For insta
   - [InsecureDependencyRepository](#insecuredependencyrepository)
 - A04:2025 Cryptographic Failures
   - [HardcodedSecret](#hardcodedsecret)
+  - [InsecureDatabaseConnection](#insecuredatabaseconnection)
   - [InsecureRandomForSecurity](#insecurerandomforsecurity)
   - [TrustAllCertificates](#trustallcertificates)
   - [WeakCipher](#weakcipher)
@@ -44,6 +48,74 @@ Rule set `security-scanner-core` with 30 rules, all active by default. For insta
   - [SensitiveDataLogged](#sensitivedatalogged)
 - A10:2025 Mishandling of Exceptional Conditions
   - [FailOpenSecurityCheck](#failopensecuritycheck)
+
+## A01:2025 Broken Access Control
+
+[OWASP Top 10 page](https://owasp.org/Top10/2025/A01_2025-Broken_Access_Control/)
+
+### PermissiveCorsHeader
+
+**CORS headers must not allow every origin.**
+
+Reports CORS headers that are set by hand and allow every origin. The rule reports `Access-Control-Allow-Origin` with the value `"*"` or `"null"`. It also reports a value that is the `Origin` header of the same request, because this allows every origin too. The message is stronger when the same function sets `Access-Control-Allow-Credentials` to `"true"`. Compare the origin with a fixed list of trusted origins. Set the header only when the origin is in the list. The Spring `CorsConfiguration` API is covered by the Spring rule `CorsAllowsAnyOrigin`. See the OWASP CORS Security Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+response.setHeader("Access-Control-Allow-Origin", "*")
+response.setHeader("Access-Control-Allow-Origin", request.getHeader("Origin"))
+```
+
+**Compliant**
+
+```kotlin
+if (origin in trustedOrigins) {
+  response.setHeader("Access-Control-Allow-Origin", origin)
+}
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`PermissiveCorsHeader.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/accesscontrol/PermissiveCorsHeader.kt)
+
+### ZipSlip
+
+**Archive entry names must not escape the target directory.**
+
+Reports archive entry names that are used to build a file path ("Zip Slip"). An entry name can contain `../`. A file that is written to such a path leaves the target directory. An attacker can use this to overwrite any file that the application can write. The rule examines entries from `ZipFile.entries()`, `getNextEntry()`, `getNextZipEntry()`, `getNextTarEntry()` and `ZipFile.stream()`. It also examines loop and lambda variables over these entries, and parameters of a type such as `ZipEntry`. It reports `File(dir, name)`, `dir.resolve(name)`, `Paths.get(dir, name)` and `Path.of(...)`. It does not report a function that normalises the path and also checks containment with `startsWith(`. It does not report a name that is reduced with `FilenameUtils.getName` or `File(name).name`. See the OWASP File Upload Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+fun unzip(zip: ZipInputStream, dir: File) {
+  var entry = zip.nextEntry
+  while (entry != null) {
+    val target = File(dir, entry.name)
+    entry = zip.nextEntry
+  }
+}
+```
+
+**Compliant**
+
+```kotlin
+fun unzip(zip: ZipInputStream, dir: File) {
+  var entry = zip.nextEntry
+  while (entry != null) {
+    val target = File(dir, entry.name).canonicalFile
+    require(target.path.startsWith(dir.canonicalPath + File.separator))
+    entry = zip.nextEntry
+  }
+}
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+
+Source: [`ZipSlip.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/accesscontrol/ZipSlip.kt)
 
 ## A02:2025 Security Misconfiguration
 
@@ -244,6 +316,33 @@ val algorithm = Algorithm.HMAC256(System.getenv("JWT_SECRET"))
 Same rule name in: [security-scanner-quarkus](../security-scanner-quarkus/rules.md#hardcodedsecret), [security-scanner-spring](../security-scanner-spring/rules.md#hardcodedsecret)
 
 Source: [`HardcodedSecret.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/HardcodedSecret.kt)
+
+### InsecureDatabaseConnection
+
+**Database connections must use TLS and must not contain hardcoded passwords.**
+
+Reports JDBC and MongoDB connection URLs that turn off TLS or certificate checks. Examples are `sslmode=disable`, `useSSL=false`, `encrypt=false` and `trustServerCertificate=true`. Without TLS, an attacker on the network can read or change the data. The rule examines string literals that start with `jdbc:`, `mongodb:` or `mongodb+srv:`. It skips `localhost`, `127.0.0.1`, H2, HSQLDB and Derby URLs. It also reports a string literal as the password in `DriverManager.getConnection(url, user, "...")`. The rule never prints the URL or the password. Use TLS with certificate checks. Read the password from the environment or a secret store. See the OWASP Database Security Cheat Sheet and Transport Layer Security Cheat Sheet.
+
+**Noncompliant**
+
+```kotlin
+val url = "jdbc:postgresql://db.example.com/app?sslmode=disable"
+val connection = DriverManager.getConnection(url, "app", "literal-password")
+```
+
+**Compliant**
+
+```kotlin
+val url = "jdbc:postgresql://db.example.com/app?sslmode=verify-full"
+val connection = DriverManager.getConnection(url, "app", System.getenv("DB_PASSWORD"))
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `excludes` | `**/test/**`, `**/testFixtures/**`, `**/*Test.kt`, `**/*Tests.kt` | Glob patterns of files the rule does not check. |
+
+Source: [`InsecureDatabaseConnection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/cryptography/InsecureDatabaseConnection.kt)
 
 ### InsecureRandomForSecurity
 
@@ -754,13 +853,16 @@ Source: [`XPathInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/mak
 
 **XML parsers should be hardened against XXE.**
 
-Reports XML parser factories that are created without XXE hardening in the same function (or in the same class for a `@Bean` method). The factory is considered hardened when the scope sets a feature, property or attribute such as `disallow-doctype-decl`, `FEATURE_SECURE_PROCESSING`, `ACCESS_EXTERNAL_DTD` or `SUPPORT_DTD`.
+Reports XML parser factories that have no XXE hardening in the same function. For a `@Bean` method, the same class is examined. A setting hardens the factory only when its value is correct. Set `disallow-doctype-decl` and `FEATURE_SECURE_PROCESSING` to `true`. Set `external-general-entities`, `external-parameter-entities`, `load-external-dtd`, `SUPPORT_DTD` and `IS_SUPPORTING_EXTERNAL_ENTITIES` to `false`. Set `ACCESS_EXTERNAL_DTD`, `ACCESS_EXTERNAL_SCHEMA` and `ACCESS_EXTERNAL_STYLESHEET` to the empty string. A value that is not a literal is accepted.
+
+A JAXB `Unmarshaller` cannot be hardened. The rule reports `unmarshal` of a file, stream or reader. Parse the input with a hardened parser first. Then give the `XMLStreamReader` or `SAXSource` to `unmarshal`. See the OWASP XML External Entity Prevention Cheat Sheet.
 
 **Noncompliant**
 
 ```kotlin
 val factory = DocumentBuilderFactory.newInstance()
 val reader = SAXReader()
+val order = JAXBContext.newInstance(Order::class.java).createUnmarshaller().unmarshal(file)
 ```
 
 **Compliant**
@@ -931,7 +1033,7 @@ Source: [`UnsafeDeserialization.kt`](../../security-scanner-core/src/main/kotlin
 
 **Sensitive data should not be written to logs.**
 
-Reports log statements that write credentials or other secrets, such as passwords, tokens, API keys or the `Authorization` header. Log files are widely readable and long lived; secrets in them are leaked to everyone with access to the logs. Only referenced values are reported, not words in string literals.
+Reports log statements that write credentials or other secrets, such as passwords, tokens, API keys or the `Authorization` header. Log files are widely readable and long lived; secrets in them are leaked to everyone with access to the logs. Only referenced values are reported, not words in string literals. The rule also reports whole request data: the parameter map, the reader, the input stream, the header names and the headers of a request, and the request object itself. The variable must be declared in the same function as `HttpServletRequest`, `ServletRequest`, `ServerHttpRequest` or `HttpHeaders`. One header such as `User-Agent`, the URI and the method are not reported.
 
 **Noncompliant**
 
@@ -940,6 +1042,7 @@ log.info("Login of ${user.name} with password $password")
 logger.debug { "token=" + token }
 log.info("Request headers: {}", request.headerNames)
 log.info("Auth: {}", request.getHeader("Authorization"))
+log.debug("Parameters: {}", request.parameterMap)
 ```
 
 **Compliant**

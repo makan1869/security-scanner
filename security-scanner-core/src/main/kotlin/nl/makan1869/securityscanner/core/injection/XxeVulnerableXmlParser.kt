@@ -7,25 +7,43 @@ import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.argumentExpressions
 import nl.makan1869.securityscanner.psi.calleeName
+import nl.makan1869.securityscanner.psi.constantStringValue
 import nl.makan1869.securityscanner.psi.hasAnnotation
+import nl.makan1869.securityscanner.psi.isBooleanLiteral
+import nl.makan1869.securityscanner.psi.isConstantString
+import nl.makan1869.securityscanner.psi.receiverExpression
 import nl.makan1869.securityscanner.psi.receiverName
+import nl.makan1869.securityscanner.psi.resolveLocalValue
+import nl.makan1869.securityscanner.psi.selectorName
+import nl.makan1869.securityscanner.psi.unwrapParentheses
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
- * Reports XML parser factories that are created without XXE hardening in the same function (or in
- * the same class for a `@Bean` method). The factory is considered hardened when the scope sets a
- * feature, property or attribute such as `disallow-doctype-decl`, `FEATURE_SECURE_PROCESSING`,
- * `ACCESS_EXTERNAL_DTD` or `SUPPORT_DTD`.
+ * Reports XML parser factories that have no XXE hardening in the same function. For a `@Bean`
+ * method, the same class is examined. A setting hardens the factory only when its value is correct.
+ * Set `disallow-doctype-decl` and `FEATURE_SECURE_PROCESSING` to `true`. Set
+ * `external-general-entities`, `external-parameter-entities`, `load-external-dtd`, `SUPPORT_DTD`
+ * and `IS_SUPPORTING_EXTERNAL_ENTITIES` to `false`. Set `ACCESS_EXTERNAL_DTD`,
+ * `ACCESS_EXTERNAL_SCHEMA` and `ACCESS_EXTERNAL_STYLESHEET` to the empty string. A value that is
+ * not a literal is accepted.
+ *
+ * A JAXB `Unmarshaller` cannot be hardened. The rule reports `unmarshal` of a file, stream or
+ * reader. Parse the input with a hardened parser first. Then give the `XMLStreamReader` or
+ * `SAXSource` to `unmarshal`. See the OWASP XML External Entity Prevention Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
  * val factory = DocumentBuilderFactory.newInstance()
  * val reader = SAXReader()
+ * val order = JAXBContext.newInstance(Order::class.java).createUnmarshaller().unmarshal(file)
  * ```
  *
  * Compliant:
@@ -39,15 +57,57 @@ class XxeVulnerableXmlParser(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
+    checkUnmarshal(expression)
     val factory = factoryName(expression) ?: return
     if (!isHardened(scopeOf(expression))) {
       report(
           expression,
-          "$factory is created without XXE hardening; disable DTDs " +
-              "(disallow-doctype-decl) or set FEATURE_SECURE_PROCESSING and restrict " +
-              "ACCESS_EXTERNAL_DTD.",
+          "$factory has no XXE hardening. Disable DTDs (disallow-doctype-decl). Or set " +
+              "FEATURE_SECURE_PROCESSING and restrict ACCESS_EXTERNAL_DTD.",
       )
     }
+  }
+
+  private fun checkUnmarshal(call: KtCallExpression) {
+    if (call.calleeName != "unmarshal" || !call.isJaxbUnmarshaller()) return
+    val input = call.argument(0) ?: return
+    if (!isParsedSafely(input, call)) {
+      report(
+          call,
+          "A JAXB Unmarshaller cannot be hardened against XXE. Parse the input with a hardened " +
+              "XMLInputFactory or SAXParserFactory first. Then unmarshal the XMLStreamReader or " +
+              "SAXSource.",
+      )
+    }
+  }
+
+  private fun KtCallExpression.isJaxbUnmarshaller(): Boolean {
+    val receiver = receiverExpression?.unwrapParentheses() ?: return false
+    val local = receiver.resolveLocalValue()
+    val name =
+        (receiver as? KtNameReferenceExpression)?.getReferencedName()
+            ?: (receiver as? KtDotQualifiedExpression)?.selectorName
+    return receiver.containsCallTo("createUnmarshaller") ||
+        local.containsCallTo("createUnmarshaller") ||
+        name != null &&
+            name.contains("unmarshaller", ignoreCase = true) &&
+            containingKtFile.text.let { "JAXBContext" in it || "xml.bind" in it }
+  }
+
+  private fun KtExpression.containsCallTo(name: String): Boolean =
+      this is KtCallExpression && calleeName == name ||
+          collectDescendantsOfType<KtCallExpression> { it.calleeName == name }.isNotEmpty()
+
+  private fun isParsedSafely(input: KtExpression, call: KtCallExpression): Boolean {
+    val function = call.getParentOfType<KtNamedFunction>(strict = true)
+    val declared =
+        input is KtNameReferenceExpression &&
+            function?.valueParameters?.any {
+              it.name == input.getReferencedName() &&
+                  it.typeReference?.text?.trimEnd('?')?.substringAfterLast('.') in SAFE_INPUT_TYPES
+            } == true
+    val builtHere = SAFE_BUILDERS.any { it in input.resolveLocalValue().text }
+    return declared || builtHere && function != null && isHardened(function)
   }
 
   private fun factoryName(call: KtCallExpression): String? {
@@ -79,12 +139,31 @@ class XxeVulnerableXmlParser(config: Config) :
             it.left?.text in EXPAND_PROPERTIES && it.right?.text == "false"
           }
 
+  // A setting hardens only with the right value; values that are not literals get the benefit of
+  // the doubt.
+  private fun KtCallExpression.hardensSetting(): Boolean {
+    val key = argument(0)?.text?.lowercase().orEmpty()
+    val required = REQUIREMENTS.entries.firstOrNull { it.key in key }?.value
+    val value = argument(1)?.unwrapParentheses()
+    return required != null && (value == null || value.hardens(required))
+  }
+
+  private fun KtExpression.hardens(required: Required): Boolean {
+    val literal = isBooleanLiteral(true) || isBooleanLiteral(false) || isConstantString()
+    return !literal ||
+        when (required) {
+          Required.TRUE -> isBooleanLiteral(true)
+          Required.FALSE -> isBooleanLiteral(false)
+          Required.EMPTY -> constantStringValue() == ""
+        }
+  }
+
   private fun KtCallExpression.isHardeningCall(): Boolean {
     val name = calleeName.orEmpty()
     return when (name) {
       "setFeature",
       "setProperty",
-      "setAttribute" -> argumentExpressions.any { argument -> MARKERS.any { it in argument.text } }
+      "setAttribute" -> hardensSetting()
       "setExpandEntityReferences" -> argumentExpressions.firstOrNull()?.text == "false"
       else -> "harden" in name.lowercase() || "secure" in name.lowercase()
     }
@@ -101,15 +180,44 @@ class XxeVulnerableXmlParser(config: Config) :
             "SchemaFactory",
         )
     val EXPAND_PROPERTIES = setOf("isExpandEntityReferences", "expandEntityReferences")
-    val MARKERS =
+    val SAFE_INPUT_TYPES =
+        setOf("XMLStreamReader", "XMLEventReader", "SAXSource", "StAXSource", "DOMSource", "Source")
+    val SAFE_BUILDERS =
         listOf(
-            "disallow-doctype-decl",
-            "external-general-entities",
-            "FEATURE_SECURE_PROCESSING",
-            "ACCESS_EXTERNAL_DTD",
-            "ACCESS_EXTERNAL_SCHEMA",
-            "SUPPORT_DTD",
-            "IS_SUPPORTING_EXTERNAL_ENTITIES",
+            "createXMLStreamReader",
+            "createXMLEventReader",
+            "createXMLReader",
+            "SAXSource",
+            "StAXSource",
+            "DOMSource",
         )
+    val REQUIREMENTS: Map<String, Required> =
+        listOf("disallow-doctype-decl", "feature_secure_processing", "secure-processing")
+            .associateWith { Required.TRUE } +
+            listOf(
+                    "external-general-entities",
+                    "external-parameter-entities",
+                    "load-external-dtd",
+                    "support_dtd",
+                    "supportdtd",
+                    "is_supporting_external_entities",
+                    "issupportingexternalentities",
+                )
+                .associateWith { Required.FALSE } +
+            listOf(
+                    "access_external_dtd",
+                    "accessexternaldtd",
+                    "access_external_schema",
+                    "accessexternalschema",
+                    "access_external_stylesheet",
+                    "accessexternalstylesheet",
+                )
+                .associateWith { Required.EMPTY }
+  }
+
+  private enum class Required {
+    TRUE,
+    FALSE,
+    EMPTY,
   }
 }

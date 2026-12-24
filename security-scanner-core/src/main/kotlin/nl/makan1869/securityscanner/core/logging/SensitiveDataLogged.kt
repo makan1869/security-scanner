@@ -12,6 +12,7 @@ import nl.makan1869.securityscanner.psi.argumentExpressions
 import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.constantStringValue
 import nl.makan1869.securityscanner.psi.isLoggerCall
+import nl.makan1869.securityscanner.psi.leakedRequestData
 import nl.makan1869.securityscanner.psi.receiverExpression
 import nl.makan1869.securityscanner.psi.selectorName
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -30,7 +31,11 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * Reports log statements that write credentials or other secrets, such as passwords, tokens, API
  * keys or the `Authorization` header. Log files are widely readable and long lived; secrets in them
  * are leaked to everyone with access to the logs. Only referenced values are reported, not words in
- * string literals.
+ * string literals. The rule also reports whole request data: the parameter map, the reader, the
+ * input stream, the header names and the headers of a request, and the request object itself. The
+ * variable must be declared in the same function as `HttpServletRequest`, `ServletRequest`,
+ * `ServerHttpRequest` or `HttpHeaders`. One header such as `User-Agent`, the URI and the method are
+ * not reported.
  *
  * Noncompliant:
  * ```kotlin
@@ -38,6 +43,7 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * logger.debug { "token=" + token }
  * log.info("Request headers: {}", request.headerNames)
  * log.info("Auth: {}", request.getHeader("Authorization"))
+ * log.debug("Parameters: {}", request.parameterMap)
  * ```
  *
  * Compliant:
@@ -64,7 +70,10 @@ class SensitiveDataLogged(config: Config) :
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
     if (!expression.isLoggerCall(loggerNames)) return
-    val leaked = expression.argumentExpressions.firstNotNullOfOrNull { leakedValue(it) } ?: return
+    val leaked =
+        expression.argumentExpressions.firstNotNullOfOrNull {
+          leakedValue(it) ?: it.leakedRequestData()
+        } ?: return
     report(
         expression,
         "'$leaked' is written to the log; omit it, or log a masked value or only its presence.",

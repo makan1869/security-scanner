@@ -172,4 +172,18 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `does not report inside shell commands`() {
+    val code =
+        """
+        @ShellMethod
+        fun go(url: String, response: HttpServletResponse) = response.sendRedirect(url)
+
+        @Command
+        fun next(next: String) = "redirect:" + next
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

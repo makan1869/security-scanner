@@ -108,4 +108,18 @@ class ReflectedXssTest {
             .trimIndent()
     assertThat(lint(code)).isEmpty()
   }
+
+  @Test
+  fun `does not report inside shell commands`() {
+    val code =
+        """
+        @ShellComponent
+        class C {
+            @ShellMethod
+            fun hello(name: String) = "<h1>Hello ${'$'}name</h1>"
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).isEmpty()
+  }
 }

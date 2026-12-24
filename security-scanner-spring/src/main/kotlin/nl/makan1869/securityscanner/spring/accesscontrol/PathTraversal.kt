@@ -27,11 +27,12 @@ private val PATH_FACTORY_RECEIVERS = setOf("Paths", "Path")
 private val RESOLVE_METHODS = setOf("resolve", "resolveSibling")
 
 /**
- * Reports file-system access inside a Spring request handler where the path is built from user
- * input (request parameters, path variables, or the original name of an uploaded file). Input such
- * as `../../etc/passwd` escapes the intended directory. Reduce the input to a plain file name
- * (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the resolved path and verify
- * it still starts with the base directory.
+ * Reports file-system access inside a Spring request handler or Spring Shell command
+ * (`@ShellMethod` or `@Command`, whose parameters are typed in by whoever can reach the shell)
+ * where the path is built from user input (request parameters, path variables, or the original name
+ * of an uploaded file). Input such as `../../etc/passwd` escapes the intended directory. Reduce the
+ * input to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the
+ * resolved path and verify it still starts with the base directory.
  *
  * Noncompliant:
  * ```kotlin
@@ -42,6 +43,9 @@ private val RESOLVE_METHODS = setOf("resolve", "resolveSibling")
  * fun upload(@RequestPart file: MultipartFile) {
  *   file.transferTo(baseDir.resolve(file.originalFilename!!))
  * }
+ *
+ * @ShellMethod("Show a file")
+ * fun show(@ShellOption file: String) = File(baseDir, file).readText()
  * ```
  *
  * Compliant:
@@ -56,7 +60,7 @@ class PathTraversal(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    val userInput = expression.handlerUserInput() ?: return
+    val userInput = expression.handlerUserInput(includeShell = true) ?: return
     val ancestors = expression.parents.toList()
     val coveredElsewhere =
         ancestors.any { it is KtExpression && it.isFileNameReduction() } ||

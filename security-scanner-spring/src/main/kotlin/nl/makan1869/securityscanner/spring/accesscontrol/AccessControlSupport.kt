@@ -8,6 +8,7 @@ import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
 import nl.makan1869.securityscanner.spring.REQUEST_MAPPING_ANNOTATIONS
 import nl.makan1869.securityscanner.spring.REQUEST_PARAMETER_ANNOTATIONS
+import nl.makan1869.securityscanner.spring.isShellCommand
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
@@ -71,24 +72,27 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
 
 /**
  * The user input available at this element, or `null` when the element is not inside a Spring
- * request handler (a function annotated with a request mapping annotation).
+ * request handler (a function annotated with a request mapping annotation). With [includeShell],
+ * Spring Shell commands count as handlers too, and all their parameters are user input.
  */
-internal fun PsiElement.handlerUserInput(): UserInput? {
+internal fun PsiElement.handlerUserInput(includeShell: Boolean = false): UserInput? {
   var function = getParentOfType<KtNamedFunction>(strict = false)
-  while (function != null && !function.hasAnnotation(*REQUEST_MAPPING_ANNOTATIONS.toTypedArray())) {
+  while (function != null && !function.isHandler(includeShell)) {
     function = function.getParentOfType<KtNamedFunction>(strict = true)
   }
   function ?: return null
+  val shell = function.isShellCommand()
   val named = function.valueParameters.filter { it.name != null }
   val uploads =
       named
+          .filterNot { shell }
           .filter {
             it.typeReference?.text?.substringAfterLast('.')?.trimEnd('?') in MULTIPART_TYPES
           }
           .mapNotNullTo(mutableSetOf()) { it.name }
   val parameters =
       named
-          .filter { it.hasAnnotation(*REQUEST_PARAMETER_ANNOTATIONS.toTypedArray()) }
+          .filter { shell || it.hasAnnotation(*REQUEST_PARAMETER_ANNOTATIONS.toTypedArray()) }
           .mapNotNullTo(mutableSetOf()) { it.name }
   parameters -= uploads
   return UserInput(parameters, uploads).apply { propagateThrough(function) }
@@ -114,3 +118,6 @@ internal fun KtExpression.receiverText(): String? =
     ((this as? KtDotQualifiedExpression)?.receiverExpression
             ?: (this as? KtSafeQualifiedExpression)?.receiverExpression)
         ?.text
+
+private fun KtNamedFunction.isHandler(includeShell: Boolean): Boolean =
+    hasAnnotation(*REQUEST_MAPPING_ANNOTATIONS.toTypedArray()) || includeShell && isShellCommand()

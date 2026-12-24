@@ -8,6 +8,8 @@ import nl.makan1869.securityscanner.spring.accesscontrol.CsrfProtectionDisabled
 import nl.makan1869.securityscanner.spring.accesscontrol.OpenRedirect
 import nl.makan1869.securityscanner.spring.accesscontrol.PathTraversal
 import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnAnyRequest
+import nl.makan1869.securityscanner.spring.accesscontrol.ShellCommandWithoutAvailability
+import nl.makan1869.securityscanner.spring.accesscontrol.UnprotectedRepositoryRestResource
 import nl.makan1869.securityscanner.spring.authentication.HardcodedInMemoryUser
 import nl.makan1869.securityscanner.spring.authentication.HardcodedRememberMeKey
 import nl.makan1869.securityscanner.spring.authentication.SessionFixationProtectionDisabled
@@ -19,9 +21,13 @@ import nl.makan1869.securityscanner.spring.design.MissingRequestBodyValidation
 import nl.makan1869.securityscanner.spring.exceptions.ExceptionDetailsExposed
 import nl.makan1869.securityscanner.spring.exceptions.FailOpenSecurityCheck
 import nl.makan1869.securityscanner.spring.injection.LdapInjection
+import nl.makan1869.securityscanner.spring.injection.NoSqlInjection
+import nl.makan1869.securityscanner.spring.injection.RedisScriptInjection
 import nl.makan1869.securityscanner.spring.injection.ReflectedXss
 import nl.makan1869.securityscanner.spring.injection.SpelInjection
 import nl.makan1869.securityscanner.spring.injection.SqlInjection
+import nl.makan1869.securityscanner.spring.injection.UnsafeJpaSort
+import nl.makan1869.securityscanner.spring.integrity.MassAssignment
 import nl.makan1869.securityscanner.spring.integrity.UnsafeDeserialization
 import nl.makan1869.securityscanner.spring.logging.LogInjection
 import nl.makan1869.securityscanner.spring.misconfiguration.ActuatorEndpointsPubliclyExposed
@@ -48,6 +54,8 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::OpenRedirect,
               ::PathTraversal,
               ::PermitAllOnAnyRequest,
+              ::ShellCommandWithoutAvailability,
+              ::UnprotectedRepositoryRestResource,
               // A02 Security Misconfiguration
               ::ActuatorEndpointsPubliclyExposed,
               ::InsecureCookie,
@@ -61,9 +69,12 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::WeakPasswordEncoder,
               // A05 Injection
               ::LdapInjection,
+              ::NoSqlInjection,
+              ::RedisScriptInjection,
               ::ReflectedXss,
               ::SpelInjection,
               ::SqlInjection,
+              ::UnsafeJpaSort,
               // A06 Insecure Design
               ::MissingRequestBodyValidation,
               // A07 Authentication Failures
@@ -71,6 +82,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::HardcodedRememberMeKey,
               ::SessionFixationProtectionDisabled,
               // A08 Software or Data Integrity Failures
+              ::MassAssignment,
               ::UnsafeDeserialization,
               // A09 Security Logging and Alerting Failures
               ::LogInjection,

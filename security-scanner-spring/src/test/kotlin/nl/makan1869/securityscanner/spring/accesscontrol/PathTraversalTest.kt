@@ -178,4 +178,29 @@ class PathTraversalTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `reports File built from shell command parameters`() {
+    val code =
+        """
+        @ShellMethod("Show a file")
+        fun show(@ShellOption file: String) = File(baseDir, file).readText()
+
+        @Command(command = "read")
+        fun read(file: String) = Paths.get(file)
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `does not report a shell command that uses only the file name`() {
+    val code =
+        """
+        @ShellMethod
+        fun show(file: String) = File(baseDir, FilenameUtils.getName(file))
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

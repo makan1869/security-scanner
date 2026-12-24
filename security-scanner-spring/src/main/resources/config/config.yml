@@ -11,6 +11,11 @@ security-scanner-spring:
     active: true
   PermitAllOnAnyRequest:
     active: true
+  ShellCommandWithoutAvailability:
+    active: true
+    commandNames: '(?i:delete|remove|drop|purge|truncate|create|add|update|set|reset|grant|revoke|disable|enable|shutdown|stop|restart|exec|run|deploy|import|migrate)([A-Z_ -].*)?'
+  UnprotectedRepositoryRestResource:
+    active: true
   # A02 Security Misconfiguration
   ActuatorEndpointsPubliclyExposed:
     active: true
@@ -47,6 +52,26 @@ security-scanner-spring:
       - 'filter'
     encoders:
       - 'filterEncode'
+  NoSqlInjection:
+    active: true
+    mongoSinks:
+      - 'BasicQuery'
+      - 'BasicUpdate'
+      - 'executeCommand'
+    elasticsearchSinks:
+      - 'StringQuery'
+      - 'wrapperQuery'
+      - 'wrapper'
+    parseReceivers:
+      - 'Document'
+      - 'BasicDBObject'
+      - 'BsonDocument'
+    regexQuoteFunctions:
+      - 'quote'
+      - 'escape'
+  RedisScriptInjection:
+    active: true
+    evalReceiverPattern: '(?i).*(connection|scripting|redis|jedis|commands).*'
   ReflectedXss:
     active: true
   SpelInjection:
@@ -67,6 +92,8 @@ security-scanner-spring:
       - 'query'
       - 'update'
     templateReceiverPattern: '(?i).*(jdbc|template|operations).*'
+  UnsafeJpaSort:
+    active: true
   # A06 Insecure Design
   MissingRequestBodyValidation:
     active: true
@@ -111,6 +138,9 @@ security-scanner-spring:
   SessionFixationProtectionDisabled:
     active: true
   # A08 Software or Data Integrity Failures
+  MassAssignment:
+    active: true
+    entityTypePattern: '.*Entity'
   UnsafeDeserialization:
     active: true
   # A09 Security Logging and Alerting Failures

@@ -12,6 +12,7 @@ import nl.makan1869.securityscanner.psi.isDynamicString
 import nl.makan1869.securityscanner.psi.isLoggerCall
 import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.spring.REQUEST_MAPPING_ANNOTATIONS
+import nl.makan1869.securityscanner.spring.isShellCommand
 import nl.makan1869.securityscanner.spring.userInputParameterNames
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExpression
@@ -24,11 +25,12 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
- * Reports request handlers that interpolate or concatenate user input directly into a log message
- * (log injection / log forging). An attacker can add CR/LF characters to forge log lines. Pass the
- * value as a parameter of a structured logging call, or sanitize it first. Parameterized
- * placeholders (`{}`) are not reported, to keep the noise low. Values passed through a function
- * whose name contains `sanitize`, `escape`, `encode` or `replace` are not reported.
+ * Reports request handlers and Spring Shell commands (`@ShellMethod` or `@Command`) that
+ * interpolate or concatenate user input directly into a log message (log injection / log forging).
+ * An attacker can add CR/LF characters to forge log lines. Pass the value as a parameter of a
+ * structured logging call, or sanitize it first. Parameterized placeholders (`{}`) are not
+ * reported, to keep the noise low. Values passed through a function whose name contains `sanitize`,
+ * `escape`, `encode` or `replace` are not reported.
  *
  * Noncompliant:
  * ```kotlin
@@ -38,6 +40,9 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  *   log.info("Search for " + q)
  *   return "ok"
  * }
+ *
+ * @ShellMethod("Delete an entry")
+ * fun delete(name: String) = log.info("deleting $name")
  * ```
  *
  * Compliant:
@@ -64,7 +69,11 @@ class LogInjection(config: Config) :
     super.visitCallExpression(expression)
     if (!expression.isLoggerCall(loggerNames)) return
     val handler = expression.getParentOfType<KtNamedFunction>(strict = true)
-    if (handler == null || !handler.hasAnnotation(*REQUEST_MAPPING_ANNOTATIONS.toTypedArray())) {
+    if (
+        handler == null ||
+            !(handler.hasAnnotation(*REQUEST_MAPPING_ANNOTATIONS.toTypedArray()) ||
+                handler.isShellCommand())
+    ) {
       return
     }
     val inputs = expression.userInputParameterNames()

@@ -86,4 +86,49 @@ class LogInjectionTest {
     assertThat(lint("""println("Search for ${'$'}q")""")).isEmpty()
     assertThat(lint("""metrics.info("Search for ${'$'}q")""")).isEmpty()
   }
+
+  @Test
+  fun `reports interpolation in a ShellMethod`() {
+    val code =
+        """
+        class C {
+            @ShellMethod("Delete")
+            fun delete(name: String) {
+                log.info("deleting ${'$'}name")
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports interpolation in a Command and ignores placeholders`() {
+    val code =
+        """
+        class C {
+            @Command(command = "delete")
+            fun delete(@Option name: String) {
+                log.info("deleting " + name)
+                log.info("deleting {}", name)
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `does not report in functions that are neither handlers nor shell commands`() {
+    val code =
+        """
+        class C {
+            fun delete(name: String) {
+                log.info("deleting ${'$'}name")
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

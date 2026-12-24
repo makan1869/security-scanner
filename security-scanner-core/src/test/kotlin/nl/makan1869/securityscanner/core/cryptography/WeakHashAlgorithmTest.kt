@@ -26,15 +26,16 @@ class WeakHashAlgorithmTest {
   }
 
   @Test
-  fun `reports Spring DigestUtils`() {
+  fun `does not report Spring-only DigestUtils methods`() {
     val code =
         """
         val a = DigestUtils.md5Digest(bytes)
         val b = DigestUtils.md5DigestAsHex(bytes)
         val c = DigestUtils.appendMd5DigestAsHex(stream, sb)
+        val d = md5DigestAsHex(bytes)
         """
             .trimIndent()
-    assertThat(count(code)).isEqualTo(3)
+    assertThat(count(code)).isZero()
   }
 
   @Test
@@ -53,7 +54,7 @@ class WeakHashAlgorithmTest {
 
   @Test
   fun `reports imported DigestUtils functions`() {
-    assertThat(count("val a = md5DigestAsHex(bytes)\nval b = sha1Hex(text)")).isEqualTo(2)
+    assertThat(count("val a = md5Hex(bytes)\nval b = sha1Hex(text)")).isEqualTo(2)
   }
 
   @Test

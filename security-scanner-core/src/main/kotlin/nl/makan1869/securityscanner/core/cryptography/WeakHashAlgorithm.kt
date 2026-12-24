@@ -12,13 +12,13 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
  * Reports broken or weak hash algorithms: MD2, MD5 and SHA-1, via `MessageDigest.getInstance`,
- * Spring's and commons-codec's `DigestUtils`, Guava's `Hashing` and `Mac.getInstance("HmacMD5")`.
- * Use SHA-256 or stronger for integrity, and BCrypt/Argon2 for passwords.
+ * commons-codec's `DigestUtils`, Guava's `Hashing` and `Mac.getInstance("HmacMD5")`. Use SHA-256 or
+ * stronger for integrity, and BCrypt/Argon2 for passwords.
  *
  * Noncompliant:
  * ```kotlin
  * val digest = MessageDigest.getInstance("MD5")
- * val etag = DigestUtils.md5DigestAsHex(bytes)
+ * val etag = DigestUtils.md5Hex(bytes)
  * val hash = Hashing.sha1().hashBytes(bytes)
  * ```
  *
@@ -65,9 +65,6 @@ class WeakHashAlgorithm(config: Config) :
 
     val DIGEST_UTILS =
         setOf(
-            "md5Digest",
-            "md5DigestAsHex",
-            "appendMd5DigestAsHex",
             "md2",
             "md2Hex",
             "md5",
@@ -81,8 +78,10 @@ class WeakHashAlgorithm(config: Config) :
             "getShaDigest",
         )
 
-    /** Names unlikely to clash with unrelated functions when called without a receiver. */
-    val DISTINCTIVE_DIGEST_UTILS =
-        setOf("md5Digest", "md5DigestAsHex", "appendMd5DigestAsHex", "md5Hex", "sha1Hex")
+    /**
+     * Names (commons-codec) unlikely to clash with unrelated functions when called without a
+     * receiver.
+     */
+    val DISTINCTIVE_DIGEST_UTILS = setOf("md5Hex", "sha1Hex")
   }
 }

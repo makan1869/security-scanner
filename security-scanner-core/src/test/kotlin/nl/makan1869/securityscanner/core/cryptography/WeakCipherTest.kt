@@ -51,7 +51,7 @@ class WeakCipherTest {
   }
 
   @Test
-  fun `reports weak Spring Security Crypto encryptors`() {
+  fun `does not report Spring Security Crypto encryptors`() {
     val code =
         """
         val a = Encryptors.noOpText()
@@ -59,9 +59,7 @@ class WeakCipherTest {
         val c = queryableText(password, salt)
         """
             .trimIndent()
-    val findings = rule.lint(code, compile = false)
-    assertThat(findings).hasSize(3)
-    assertThat(findings.first().message).startsWith("[A04:2025]")
+    assertThat(count(code)).isZero()
   }
 
   @Test
@@ -74,7 +72,9 @@ class WeakCipherTest {
         val d = GCMParameterSpec(128, ByteArray(12))
         """
             .trimIndent()
-    assertThat(count(code)).isEqualTo(4)
+    val findings = rule.lint(code, compile = false)
+    assertThat(findings).hasSize(4)
+    assertThat(findings.first().message).startsWith("[A04:2025]")
   }
 
   @Test

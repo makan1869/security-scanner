@@ -8,29 +8,24 @@ import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.firstStringArgument
 import nl.makan1869.securityscanner.psi.isLiteralBytes
 import nl.makan1869.securityscanner.psi.isStaticCall
-import nl.makan1869.securityscanner.psi.isUnqualified
-import nl.makan1869.securityscanner.psi.staticReceiverName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExpression
 
 /**
  * Reports weak ciphers and cipher misuse: DES, Triple DES, RC2, RC4 and Blowfish, ECB mode, plain
- * `"AES"` (which defaults to AES/ECB), Spring Security Crypto's `Encryptors.noOpText()` and
- * deterministic `Encryptors.queryableText()`, and static initialization vectors.
+ * `"AES"` (which defaults to AES/ECB), and static initialization vectors.
  *
  * Noncompliant:
  * ```kotlin
  * val cipher = Cipher.getInstance("DES/CBC/PKCS5Padding")
  * val aes = Cipher.getInstance("AES")
- * val encryptor = Encryptors.queryableText(password, salt)
  * val iv = IvParameterSpec(ByteArray(16))
  * ```
  *
  * Compliant:
  * ```kotlin
  * val cipher = Cipher.getInstance("AES/GCM/NoPadding")
- * val encryptor = Encryptors.delux(password, salt)
  * ```
  */
 class WeakCipher(config: Config) :
@@ -59,16 +54,6 @@ class WeakCipher(config: Config) :
             }
         call.calleeName == "IvParameterSpec" -> staticIvProblem(call.argument(0))
         call.calleeName == "GCMParameterSpec" -> staticIvProblem(call.argument(1))
-        call.staticReceiverName == "Encryptors" || call.isUnqualified -> encryptorProblem(call)
-        else -> null
-      }
-
-  private fun encryptorProblem(call: KtCallExpression): String? =
-      when {
-        call.calleeName == "noOpText" -> "Encryptors.noOpText() does not encrypt anything."
-        call.calleeName == "queryableText" ->
-            "Encryptors.queryableText() is deterministic and leaks equal plaintexts; " +
-                "use Encryptors.delux() or Encryptors.stronger()."
         else -> null
       }
 

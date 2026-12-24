@@ -42,28 +42,13 @@ security-scanner-core:
     active: true
     sinkMethods:
       - 'search'
-      - 'searchForObject'
-      - 'searchForContext'
-      - 'authenticate'
-      - 'find'
-      - 'findOne'
-      - 'filter'
     encoders:
-      - 'filterEncode'
       - 'encodeForLDAP'
+      - 'filterEncode'
   SqlInjection:
     active: true
     sinkMethods:
-      - 'query'
-      - 'queryForObject'
-      - 'queryForList'
-      - 'queryForMap'
-      - 'queryForRowSet'
-      - 'queryForStream'
-      - 'update'
-      - 'batchUpdate'
       - 'execute'
-      - 'sql'
       - 'createQuery'
       - 'createNativeQuery'
       - 'createSQLQuery'
@@ -93,9 +78,6 @@ security-scanner-core:
   FailOpenSecurityCheck:
     active: true
     exceptionTypes:
-      - 'AuthenticationException'
-      - 'AccessDeniedException'
-      - 'BadCredentialsException'
       - 'SecurityException'
       - 'GeneralSecurityException'
       - 'JwtException'
@@ -103,7 +85,6 @@ security-scanner-core:
       - 'SignatureException'
       - 'ExpiredJwtException'
       - 'MalformedJwtException'
-      - 'InvalidBearerTokenException'
       - 'CertificateException'
       - 'SSLException'
       - 'JOSEException'

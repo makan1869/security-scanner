@@ -22,11 +22,11 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
  * Reports deserialization that can instantiate attacker-chosen classes: Java native serialization
- * (`ObjectInputStream`, `XMLDecoder`, `SerializationUtils.deserialize`, Spring's
- * `JdkSerializationRedisSerializer` / `DefaultDeserializer` and the HTTP invoker remoting
- * exporters), unrestricted `XStream`, Jackson default typing and `@JsonTypeInfo(use = CLASS)`,
- * snakeyaml's general-purpose `Constructor`, and Kryo without required class registration. Use a
- * data format with a fixed schema, or restrict deserializable types with an allow-list.
+ * (`ObjectInputStream`, `XMLDecoder`, `SerializationUtils.deserialize`), unrestricted `XStream`,
+ * Jackson default typing and `@JsonTypeInfo(use = CLASS)`, snakeyaml's general-purpose
+ * `Constructor`, and Kryo without required class registration. Use a data format with a fixed
+ * schema, or restrict deserializable types with an allow-list. Spring's own deserializers are
+ * covered by the `UnsafeDeserialization` rule of the Spring rule set.
  *
  * Noncompliant:
  * ```kotlin
@@ -58,10 +58,9 @@ class UnsafeDeserialization(config: Config) :
   override fun visitSuperTypeCallEntry(call: KtSuperTypeCallEntry) {
     super.visitSuperTypeCallEntry(call)
     val name = call.calleeExpression.typeReference?.text?.substringAfterLast('.')
-    val isUnsafe =
-        name in ALWAYS_UNSAFE_TYPES ||
-            name == OBJECT_INPUT_STREAM && !call.isGuarded(OBJECT_INPUT_STREAM_GUARDS)
-    if (isUnsafe && name != null) reportSink(call, name)
+    if (name == OBJECT_INPUT_STREAM && !call.isGuarded(OBJECT_INPUT_STREAM_GUARDS)) {
+      reportSink(call, OBJECT_INPUT_STREAM)
+    }
   }
 
   override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
@@ -149,17 +148,7 @@ class UnsafeDeserialization(config: Config) :
 
   private companion object {
     const val OBJECT_INPUT_STREAM = "ObjectInputStream"
-    val ALWAYS_UNSAFE_CALLS =
-        setOf(
-            "XMLDecoder",
-            "enableDefaultTyping",
-            "JdkSerializationRedisSerializer",
-            "DefaultDeserializer",
-            "HttpInvokerServiceExporter",
-            "RemoteInvocationSerializingExporter",
-        )
-    val ALWAYS_UNSAFE_TYPES =
-        setOf("HttpInvokerServiceExporter", "RemoteInvocationSerializingExporter")
+    val ALWAYS_UNSAFE_CALLS = setOf("XMLDecoder", "enableDefaultTyping")
     val POLYMORPHIC_CLASS_IDS = setOf("CLASS", "MINIMAL_CLASS")
     val OBJECT_INPUT_STREAM_GUARDS = setOf("resolveClass", "ObjectInputFilter", "objectInputFilter")
     val XSTREAM_GUARDS =

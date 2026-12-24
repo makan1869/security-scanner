@@ -14,6 +14,8 @@ security-scanner-spring:
   # A02 Security Misconfiguration
   ActuatorEndpointsPubliclyExposed:
     active: true
+  InsecureCookie:
+    active: true
   SecurityHeadersDisabled:
     active: true
   SpringSecurityDebugEnabled:
@@ -21,14 +23,46 @@ security-scanner-spring:
   WebSecurityIgnoring:
     active: true
   # A04 Cryptographic Failures
+  HardcodedSecret:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**', '**/*Test.kt', '**/*Tests.kt']
+    secretNamePattern: '(?i).*(password|passwd|pwd|secret|apikey|api_key|accesskey|access_key|privatekey|private_key|token|credential|signingkey|jwtkey).*'
+    ignoredNamePattern: '(?i).*(_param|param|_header|header|_field|field|_key_name|keyname|name|claim|attribute|prefix|suffix|url|uri|endpoint|path|label|message|regex|pattern|type|encoder|expiration|expiry)$'
+  WeakCipher:
+    active: true
+  WeakHashAlgorithm:
+    active: true
   WeakPasswordEncoder:
     active: true
     minimumBcryptStrength: 10
   # A05 Injection
+  LdapInjection:
+    active: true
+    sinkMethods:
+      - 'searchForObject'
+      - 'searchForContext'
+      - 'authenticate'
+      - 'find'
+      - 'findOne'
+      - 'filter'
+    encoders:
+      - 'filterEncode'
   ReflectedXss:
     active: true
   SpelInjection:
     active: true
+  SqlInjection:
+    active: true
+    sinkMethods:
+      - 'query'
+      - 'queryForObject'
+      - 'queryForList'
+      - 'queryForMap'
+      - 'queryForRowSet'
+      - 'queryForStream'
+      - 'update'
+      - 'batchUpdate'
+      - 'sql'
   # A06 Insecure Design
   MissingRequestBodyValidation:
     active: true
@@ -72,6 +106,9 @@ security-scanner-spring:
     active: true
   SessionFixationProtectionDisabled:
     active: true
+  # A08 Software or Data Integrity Failures
+  UnsafeDeserialization:
+    active: true
   # A09 Security Logging and Alerting Failures
   LogInjection:
     active: true
@@ -79,4 +116,12 @@ security-scanner-spring:
   # A10 Mishandling of Exceptional Conditions
   ExceptionDetailsExposed:
     active: true
+    loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'
+  FailOpenSecurityCheck:
+    active: true
+    exceptionTypes:
+      - 'AuthenticationException'
+      - 'AccessDeniedException'
+      - 'BadCredentialsException'
+      - 'InvalidBearerTokenException'
     loggerNames: '(?i)(log|logger|_?logger|LOG|LOGGER|kLogger)'

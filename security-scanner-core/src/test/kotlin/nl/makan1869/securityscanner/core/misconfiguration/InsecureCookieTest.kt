@@ -38,23 +38,12 @@ class InsecureCookieTest {
   }
 
   @Test
-  fun `reports ResponseCookie builder`() {
-    val code =
-        """
-        fun a() {
-            ResponseCookie.from("a", "b").secure(false).build()
-            ResponseCookie.from("a", "b").httpOnly(false).build()
-        }
-        """
-            .trimIndent()
-    assertThat(rule.lint(code, compile = false)).hasSize(2)
-  }
-
-  @Test
-  fun `reports Spring Session cookie serializer`() {
+  fun `does not report Spring only cookie settings`() {
     val code =
         """
         fun a(serializer: DefaultCookieSerializer) {
+            ResponseCookie.from("a", "b").secure(false).build()
+            ResponseCookie.from("a", "b").httpOnly(false).build()
             serializer.setUseSecureCookie(false)
             serializer.setUseHttpOnlyCookie(false)
             serializer.useSecureCookie = false
@@ -62,7 +51,7 @@ class InsecureCookieTest {
         }
         """
             .trimIndent()
-    assertThat(rule.lint(code, compile = false)).hasSize(4)
+    assertThat(rule.lint(code, compile = false)).isEmpty()
   }
 
   @Test
@@ -78,15 +67,13 @@ class InsecureCookieTest {
   }
 
   @Test
-  fun `does not report secure cookies or the SPA csrf repository`() {
+  fun `does not report secure cookies`() {
     val code =
         """
-        fun a(cookie: Cookie, http: HttpSecurity) {
+        fun a(cookie: Cookie) {
             cookie.isSecure = true
             cookie.setHttpOnly(true)
             cookie.path = "/"
-            ResponseCookie.from("a", "b").secure(true).httpOnly(true).build()
-            http.csrf { it.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()) }
             val other = Foo()
             other.enabled = false
         }

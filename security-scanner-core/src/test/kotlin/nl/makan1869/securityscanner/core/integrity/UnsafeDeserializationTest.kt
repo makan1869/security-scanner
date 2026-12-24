@@ -168,27 +168,18 @@ class UnsafeDeserializationTest {
   }
 
   @Test
-  fun `reports Spring serializers`() {
+  fun `does not report Spring only deserializers`() {
     val code =
         """
         fun f() {
             JdkSerializationRedisSerializer()
             DefaultDeserializer()
+            HttpInvokerServiceExporter()
         }
-        """
-            .trimIndent()
-    assertThat(rule.lint(code, compile = false)).hasSize(2)
-  }
-
-  @Test
-  fun `reports HTTP invoker exporters`() {
-    val code =
-        """
-        fun f() = HttpInvokerServiceExporter()
         class E : RemoteInvocationSerializingExporter()
         """
             .trimIndent()
-    assertThat(rule.lint(code, compile = false)).hasSize(2)
+    assertThat(rule.lint(code, compile = false)).isEmpty()
   }
 
   @Test

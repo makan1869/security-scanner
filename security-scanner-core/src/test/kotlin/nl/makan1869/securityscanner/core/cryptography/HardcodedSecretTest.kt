@@ -29,30 +29,35 @@ class HardcodedSecretTest {
   }
 
   @Test
-  fun `reports Value with a literal default and does not print the secret`() {
-    val code =
-        """
-        class C(@Value("\${'$'}{app.jwt.secret:changeme}") val s: String)
-        """
-            .trimIndent()
-    val findings = rule.lint(code, compile = false)
+  fun `does not print the secret`() {
+    val findings = rule.lint("""val apiKey = "sk-live-1234" """, compile = false)
     assertThat(findings).hasSize(1)
-    assertThat(findings.single().message).startsWith("[A04:2025]").doesNotContain("changeme")
+    assertThat(findings.single().message).startsWith("[A04:2025]").doesNotContain("sk-live-1234")
   }
 
   @Test
-  fun `reports key and credential builders fed with literals`() {
+  fun `does not report Spring-only patterns`() {
+    val code =
+        """
+        class C(@Value("\${'$'}{app.jwt.secret:changeme}") val s: String)
+        val c = DataSourceBuilder.create().password("hunter2").build()
+        val d = RegisteredClient.withId("x").clientSecret("{noop}secret").build()
+        val e = User.builder().secret("abc")
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `reports key builders fed with literal bytes`() {
     val code =
         """
         val a = Keys.hmacShaKeyFor("my-secret-key-my-secret-key-123456".toByteArray())
         val b = SecretKeySpec("0123456789abcdef".toByteArray(), "AES")
-        val c = DataSourceBuilder.create().password("hunter2").build()
-        val d = RegisteredClient.withId("x").clientSecret("{noop}secret").build()
-        val e = User.builder().secret("abc")
-        val f = Keys.hmacShaKeyFor(Decoders.BASE64.decode("c2VjcmV0c2VjcmV0"))
+        val c = Keys.hmacShaKeyFor(Decoders.BASE64.decode("c2VjcmV0c2VjcmV0"))
         """
             .trimIndent()
-    assertThat(count(code)).isEqualTo(6)
+    assertThat(count(code)).isEqualTo(3)
   }
 
   @Test
@@ -63,11 +68,8 @@ class HardcodedSecretTest {
         val password = ""
         val token = "\${'$'}{app.token}"
         val secret = "\${'$'}{app.secret}"
-        class C(@Value("\${'$'}{app.jwt.secret}") val a: String, @Value("\${'$'}{app.jwt.secret:}") val b: String)
         val c = Keys.hmacShaKeyFor(keyBytes)
         val d = SecretKeySpec(bytes, "AES")
-        val e = builder.password(passwordFromVault)
-        val f = builder.password("")
         """
             .trimIndent()
     assertThat(count(code)).isZero()

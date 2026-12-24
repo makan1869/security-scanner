@@ -11,13 +11,21 @@ import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnAnyRequest
 import nl.makan1869.securityscanner.spring.authentication.HardcodedInMemoryUser
 import nl.makan1869.securityscanner.spring.authentication.HardcodedRememberMeKey
 import nl.makan1869.securityscanner.spring.authentication.SessionFixationProtectionDisabled
+import nl.makan1869.securityscanner.spring.cryptography.HardcodedSecret
+import nl.makan1869.securityscanner.spring.cryptography.WeakCipher
+import nl.makan1869.securityscanner.spring.cryptography.WeakHashAlgorithm
 import nl.makan1869.securityscanner.spring.cryptography.WeakPasswordEncoder
 import nl.makan1869.securityscanner.spring.design.MissingRequestBodyValidation
 import nl.makan1869.securityscanner.spring.exceptions.ExceptionDetailsExposed
+import nl.makan1869.securityscanner.spring.exceptions.FailOpenSecurityCheck
+import nl.makan1869.securityscanner.spring.injection.LdapInjection
 import nl.makan1869.securityscanner.spring.injection.ReflectedXss
 import nl.makan1869.securityscanner.spring.injection.SpelInjection
+import nl.makan1869.securityscanner.spring.injection.SqlInjection
+import nl.makan1869.securityscanner.spring.integrity.UnsafeDeserialization
 import nl.makan1869.securityscanner.spring.logging.LogInjection
 import nl.makan1869.securityscanner.spring.misconfiguration.ActuatorEndpointsPubliclyExposed
+import nl.makan1869.securityscanner.spring.misconfiguration.InsecureCookie
 import nl.makan1869.securityscanner.spring.misconfiguration.SecurityHeadersDisabled
 import nl.makan1869.securityscanner.spring.misconfiguration.SpringSecurityDebugEnabled
 import nl.makan1869.securityscanner.spring.misconfiguration.WebSecurityIgnoring
@@ -42,24 +50,33 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::PermitAllOnAnyRequest,
               // A02 Security Misconfiguration
               ::ActuatorEndpointsPubliclyExposed,
+              ::InsecureCookie,
               ::SecurityHeadersDisabled,
               ::SpringSecurityDebugEnabled,
               ::WebSecurityIgnoring,
               // A04 Cryptographic Failures
+              ::HardcodedSecret,
+              ::WeakCipher,
+              ::WeakHashAlgorithm,
               ::WeakPasswordEncoder,
               // A05 Injection
+              ::LdapInjection,
               ::ReflectedXss,
               ::SpelInjection,
+              ::SqlInjection,
               // A06 Insecure Design
               ::MissingRequestBodyValidation,
               // A07 Authentication Failures
               ::HardcodedInMemoryUser,
               ::HardcodedRememberMeKey,
               ::SessionFixationProtectionDisabled,
+              // A08 Software or Data Integrity Failures
+              ::UnsafeDeserialization,
               // A09 Security Logging and Alerting Failures
               ::LogInjection,
               // A10 Mishandling of Exceptional Conditions
               ::ExceptionDetailsExposed,
+              ::FailOpenSecurityCheck,
           ),
       )
 

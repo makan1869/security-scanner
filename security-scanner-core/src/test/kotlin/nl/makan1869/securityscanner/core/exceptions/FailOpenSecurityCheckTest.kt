@@ -36,9 +36,9 @@ class FailOpenSecurityCheckTest {
 
   @Test
   fun `reports a catch block that only logs`() {
-    assertThat(lint("AuthenticationException", "log.warn(\"auth failed\", e)")).hasSize(1)
-    assertThat(lint("AccessDeniedException", "e.printStackTrace()")).hasSize(1)
-    assertThat(lint("BadCredentialsException", "logger.info { \"bad\" }")).hasSize(1)
+    assertThat(lint("SecurityException", "log.warn(\"auth failed\", e)")).hasSize(1)
+    assertThat(lint("CertificateException", "e.printStackTrace()")).hasSize(1)
+    assertThat(lint("JOSEException", "logger.info { \"bad\" }")).hasSize(1)
   }
 
   @Test
@@ -51,7 +51,15 @@ class FailOpenSecurityCheckTest {
   fun `reports continuing the filter chain`() {
     assertThat(lint("JWTVerificationException", "chain.doFilter(request, response)")).hasSize(1)
     assertThat(lint("ExpiredJwtException", "filterChain.doFilter(request, response)")).hasSize(1)
-    assertThat(lint("SSLException", "chain.filter(exchange)")).hasSize(1)
+  }
+
+  @Test
+  fun `does not report Spring Security exceptions or reactive chains`() {
+    assertThat(lint("AuthenticationException", "")).isEmpty()
+    assertThat(lint("AccessDeniedException", "chain.doFilter(request, response)")).isEmpty()
+    assertThat(lint("BadCredentialsException", "log.warn(\"x\")")).isEmpty()
+    assertThat(lint("InvalidBearerTokenException", "return true")).isEmpty()
+    assertThat(lint("SSLException", "chain.filter(exchange)")).isEmpty()
   }
 
   @Test
@@ -62,7 +70,7 @@ class FailOpenSecurityCheckTest {
   @Test
   fun `does not report rethrowing or throwing`() {
     assertThat(lint("JwtException", "throw e")).isEmpty()
-    assertThat(lint("JwtException", "throw BadCredentialsException(\"x\", e)")).isEmpty()
+    assertThat(lint("JwtException", "throw IllegalStateException(\"x\", e)")).isEmpty()
   }
 
   @Test
@@ -72,8 +80,6 @@ class FailOpenSecurityCheckTest {
     assertThat(lint("JwtException", "return")).isEmpty()
     assertThat(lint("JwtException", "response.status = 401")).isEmpty()
     assertThat(lint("JwtException", "response.sendError(401)")).isEmpty()
-    assertThat(lint("JwtException", "entryPoint.commence(request, response, e)")).isEmpty()
-    assertThat(lint("JwtException", "SecurityContextHolder.clearContext()")).isEmpty()
   }
 
   @Test

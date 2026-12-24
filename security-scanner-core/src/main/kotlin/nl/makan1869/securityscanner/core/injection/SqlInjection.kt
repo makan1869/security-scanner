@@ -5,31 +5,29 @@ import dev.detekt.api.Configuration
 import dev.detekt.api.config
 import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
-import nl.makan1869.securityscanner.psi.argument
-import nl.makan1869.securityscanner.psi.calleeName
-import nl.makan1869.securityscanner.psi.dynamicStringParts
-import nl.makan1869.securityscanner.psi.resolveLocalValue
+import nl.makan1869.securityscanner.psi.dynamicSqlSinkName
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
  * Reports SQL, JPQL and HQL strings that are built dynamically (string templates, concatenation
- * with non-constants or `String.format`) and passed as the query to JDBC, Spring JDBC, R2DBC, JPA,
- * Hibernate or jOOQ. A local `val` holding such a string that is passed on in the same function is
- * reported as well. Templates that only interpolate `const val`s are fine.
+ * with non-constants or `String.format`) and passed as the query to JDBC, JPA, Hibernate or jOOQ. A
+ * local `val` holding such a string that is passed on in the same function is reported as well.
+ * Templates that only interpolate `const val`s are fine. Spring specific APIs are covered by the
+ * Spring rule set.
  *
  * Noncompliant:
  * ```kotlin
- * jdbcTemplate.queryForList("SELECT * FROM users WHERE name = '$name'")
+ * connection.prepareStatement("SELECT * FROM users WHERE name = '$name'")
  * entityManager.createQuery("FROM User u WHERE u.name = '" + name + "'")
  * val sql = "DELETE FROM orders WHERE id = $id"
- * jdbcTemplate.update(sql)
+ * statement.executeUpdate(sql)
  * ```
  *
  * Compliant:
  * ```kotlin
- * jdbcTemplate.queryForList("SELECT * FROM users WHERE name = ?", name)
+ * connection.prepareStatement("SELECT * FROM users WHERE name = ?")
  * entityManager.createQuery("FROM User u WHERE u.name = :name").setParameter("name", name)
- * jdbcTemplate.queryForList("SELECT * FROM $TABLE") // TABLE is a const val
+ * statement.executeQuery("SELECT * FROM $TABLE") // TABLE is a const val
  * ```
  */
 class SqlInjection(config: Config) :
@@ -44,14 +42,8 @@ class SqlInjection(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    val name = expression.calleeName
-    val parts =
-        if (name in sinkMethods) {
-          expression.argument(0, "sql")?.resolveLocalValue()?.dynamicStringParts()
-        } else {
-          null
-        }
-    if (name != null && parts != null && parts.literal.isNotBlank()) {
+    val name = expression.dynamicSqlSinkName(sinkMethods)
+    if (name != null) {
       report(
           expression,
           "'$name' receives a SQL string built from dynamic values; this allows SQL injection. " +
@@ -63,16 +55,7 @@ class SqlInjection(config: Config) :
   private companion object {
     val DEFAULT_SINK_METHODS =
         listOf(
-            "query",
-            "queryForObject",
-            "queryForList",
-            "queryForMap",
-            "queryForRowSet",
-            "queryForStream",
-            "update",
-            "batchUpdate",
             "execute",
-            "sql",
             "createQuery",
             "createNativeQuery",
             "createSQLQuery",

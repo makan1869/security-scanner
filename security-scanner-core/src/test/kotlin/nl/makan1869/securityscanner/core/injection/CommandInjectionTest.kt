@@ -91,4 +91,55 @@ class CommandInjectionTest {
             .trimIndent()
     assertThat(lint(code)).isEmpty()
   }
+
+  @Test
+  fun `reports commons exec and zt exec`() {
+    val code =
+        """
+        import org.apache.commons.exec.CommandLine
+        import org.zeroturnaround.exec.ProcessExecutor
+
+        fun f(host: String, cmd: String) {
+            CommandLine.parse("ping ${'$'}host")
+            CommandLine.parse(cmd)
+            ProcessExecutor().command("ping", host)
+            ProcessExecutor().commandSplit("ping ${'$'}host")
+            executor.commandSplit(cmd)
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).hasSize(5)
+  }
+
+  @Test
+  fun `does not report safe commons exec and zt exec usage`() {
+    val code =
+        """
+        import org.apache.commons.exec.CommandLine
+        import org.zeroturnaround.exec.ProcessExecutor
+
+        fun f(host: String) {
+            CommandLine.parse("ls -l")
+            CommandLine("ping").addArgument(host)
+            ProcessExecutor().command("ls", "-l")
+            ProcessExecutor().commandSplit("ls -l")
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).isEmpty()
+  }
+
+  @Test
+  fun `does not report look-alikes without the import`() {
+    val code =
+        """
+        fun f(host: String, parser: Parser) {
+            CommandLine.parse("ping ${'$'}host")
+            LocalDate.parse(host)
+            parser.commandSplit(host)
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).isEmpty()
+  }
 }

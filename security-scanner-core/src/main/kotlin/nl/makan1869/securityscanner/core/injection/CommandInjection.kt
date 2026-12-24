@@ -7,6 +7,7 @@ import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.argumentExpressions
 import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.constantNames
+import nl.makan1869.securityscanner.psi.importsAny
 import nl.makan1869.securityscanner.psi.isConstantLike
 import nl.makan1869.securityscanner.psi.receiverName
 import nl.makan1869.securityscanner.psi.resolveLocalValue
@@ -17,20 +18,26 @@ import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 /**
- * Reports OS commands built from non-constant values via `Runtime.exec`, `ProcessBuilder(...)` or
- * `ProcessBuilder.command(...)`. Invoking a shell (`sh -c`, `cmd /c`) with a non-constant argument
- * is reported with a stronger message. Commands made of constant strings only are fine.
+ * Reports OS commands that the code builds from non-constant values. The rule examines
+ * `Runtime.exec`, `ProcessBuilder(...)` and `ProcessBuilder.command(...)`. When the file imports
+ * `org.apache.commons.exec`, it also examines `CommandLine.parse(...)`. When the file imports
+ * `org.zeroturnaround.exec`, it also examines `ProcessExecutor().command(...)` and
+ * `commandSplit(...)`. A shell (`sh -c`, `cmd /c`) with a non-constant argument gets a stronger
+ * message. Commands that only use constant strings are safe. `CommandLine("x").addArgument(...)` is
+ * safe. Do not pass input to a shell, as the OWASP OS Command Injection Defense cheat sheet says.
  *
  * Noncompliant:
  * ```kotlin
  * Runtime.getRuntime().exec("ls $dir")
  * ProcessBuilder("sh", "-c", "ping $host")
+ * CommandLine.parse("ping $host")
  * ```
  *
  * Compliant:
  * ```kotlin
  * Runtime.getRuntime().exec(arrayOf("ls", "-l"))
  * ProcessBuilder("ping", "-c", "1", "localhost")
+ * CommandLine("ping").addArgument("localhost")
  * ```
  */
 class CommandInjection(config: Config) :
@@ -45,10 +52,10 @@ class CommandInjection(config: Config) :
     val message =
         if (arguments.any { it.isShellToken() }) {
           "A shell is invoked with a non-constant argument; this allows command injection. " +
-              "Avoid shells and pass a fixed program with validated arguments."
+              "Do not use a shell. Pass a fixed program with validated arguments."
         } else {
-          "OS command contains a non-constant argument; validate it against an allow-list " +
-              "and pass arguments as separate list elements."
+          "OS command contains a non-constant argument; this allows command injection. " +
+              "Validate the value against an allow-list. Pass arguments as separate elements."
         }
     report(expression, message)
   }
@@ -56,11 +63,18 @@ class CommandInjection(config: Config) :
   private fun commandArguments(call: KtCallExpression): List<KtExpression> =
       when {
         call.calleeName == "exec" && call.isOnRuntime() ->
-            listOfNotNull(call.argument(0, "command")).flatMap(::flatten)
+            listOfNotNull(call.argument(0, COMMAND)).flatMap(::flatten)
         call.calleeName == "ProcessBuilder" || call.isCommandOnBuilder() ->
+            call.argumentExpressions.flatMap(::flatten)
+        call.calleeName == "parse" && call.isCommonsExecParse() ->
+            listOfNotNull(call.argument(0)).flatMap(::flatten)
+        call.calleeName in ZT_EXEC_METHODS && call.importsAny("org.zeroturnaround.exec") ->
             call.argumentExpressions.flatMap(::flatten)
         else -> emptyList()
       }
+
+  private fun KtCallExpression.isCommonsExecParse(): Boolean =
+      receiverName == "CommandLine" && importsAny("org.apache.commons.exec")
 
   private fun KtCallExpression.isOnRuntime(): Boolean =
       receiverName?.lowercase() in RUNTIME_RECEIVERS
@@ -86,6 +100,8 @@ class CommandInjection(config: Config) :
   }
 
   private companion object {
+    const val COMMAND = "command"
+    val ZT_EXEC_METHODS = setOf(COMMAND, "commandSplit")
     val RUNTIME_RECEIVERS = setOf("getruntime", "runtime", "rt")
     val LIST_FACTORIES = setOf("listOf", "arrayOf", "mutableListOf", "arrayListOf")
     val SHELL_TOKENS =

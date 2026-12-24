@@ -18,14 +18,13 @@ class NoSqlInjectionTest {
         fun f(t: MongoTemplate, name: String, age: Int) {
             t.find(BasicQuery("{ 'name': '${'$'}name' }"), User::class.java)
             t.updateFirst(q, BasicUpdate("{ ${'$'}set: { n: '" + name + "' } }"), User::class.java)
-            Document.parse("{ 'age': ${'$'}age }")
-            BasicDBObject.parse("{ 'age': ${'$'}age }")
+            Document.parse("{ 'age': ${'$'}age }") // core rule set
             t.executeCommand("{ find: '${'$'}name' }")
         }
         """
             .trimIndent()
     val findings = lint(code)
-    assertThat(findings).hasSize(5)
+    assertThat(findings).hasSize(3)
     assertThat(findings.first().message)
         .startsWith("[A05:2025]")
         .contains("MongoDB")
@@ -56,13 +55,13 @@ class NoSqlInjectionTest {
         """
         fun f(name: String) {
             ops.search(StringQuery("{ \"match\": { \"n\": \"${'$'}name\" } }"), User::class.java)
-            QueryBuilders.wrapperQuery("{ \"term\": \"" + name + "\" }")
-            wrapper("{ ${'$'}name }")
+            QueryBuilders.wrapperQuery("{ \"term\": \"" + name + "\" }") // core rule set
+            wrapper("{ ${'$'}name }") // core rule set
         }
         """
             .trimIndent()
     val findings = lint(code)
-    assertThat(findings).hasSize(3)
+    assertThat(findings).hasSize(1)
     assertThat(findings.first().message).contains("Elasticsearch")
   }
 
@@ -117,6 +116,62 @@ class NoSqlInjectionTest {
             Criteria.where("${'$'}where").`is`("this.a == 1")
             Criteria.where("n").`is`(name)
             ops.search(StringQuery("{ \"match_all\": {} }"), User::class.java)
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).isEmpty()
+  }
+
+  @Test
+  fun `reports client objects passed as query values`() {
+    val code =
+        """
+        @PostMapping("/login")
+        fun a(@RequestBody body: Map<String, Any>, @RequestParam(required = false) m: MutableMap<String, Any?>?) {
+            Query(Criteria.where("user").`is`(body["user"]))
+            Query(Criteria.where("user").ne(body.get("user")))
+            Query(Criteria.where("user").`in`(body))
+            val q = Query(body)
+            Document(body)
+            BasicDBObject("user", m)
+        }
+
+        @PostMapping("/n")
+        fun b(@RequestBody node: JsonNode, @RequestBody any: Any) {
+            Criteria.where("a").eq(node.get("a"))
+            Criteria.where("a").`is`(any)
+        }
+        """
+            .trimIndent()
+    val findings = lint(code)
+    assertThat(findings).hasSize(8)
+    assertThat(findings.first().message).contains("operators")
+  }
+
+  @Test
+  fun `does not report typed request values`() {
+    val code =
+        """
+        @PostMapping("/login")
+        fun a(
+            @RequestBody body: Map<String, String>,
+            @RequestParam name: String,
+            @RequestParam age: Int,
+            @RequestBody dto: LoginRequest,
+            plain: Map<String, Any>,
+        ) {
+            Query(Criteria.where("user").`is`(body["user"]))
+            Query(Criteria.where("user").`is`(name))
+            Query(Criteria.where("age").eq(age))
+            Query(Criteria.where("user").`is`(dto.user))
+            Query(Criteria.where("user").`is`(plain))
+            Query(Criteria.where("user").`is`(Role.valueOf(name)))
+            Document("user", name)
+        }
+
+        fun notHandler(body: Map<String, Any>) {
+            Query(Criteria.where("user").`is`(body))
+            mapOf("a" to 1).`is`(body)
         }
         """
             .trimIndent()

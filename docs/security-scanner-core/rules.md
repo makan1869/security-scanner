@@ -2,7 +2,7 @@
 
 # security-scanner-core rules
 
-Rule set `security-scanner-core` with 25 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
+Rule set `security-scanner-core` with 26 rules, all active by default. For installation and usage see the [usage page](README.md). This page is generated from the rule sources and `config.yml`.
 
 **Contents**
 
@@ -23,6 +23,7 @@ Rule set `security-scanner-core` with 25 rules, all active by default. For insta
   - [ConstraintViolationTemplateInjection](#constraintviolationtemplateinjection)
   - [DynamicCodeEvaluation](#dynamiccodeevaluation)
   - [LdapInjection](#ldapinjection)
+  - [NoSqlInjection](#nosqlinjection)
   - [ReflectedXss](#reflectedxss)
   - [SqlInjection](#sqlinjection)
   - [TemplateInjection](#templateinjection)
@@ -364,13 +365,14 @@ Source: [`NonConstantTimeComparison.kt`](../../security-scanner-core/src/main/ko
 
 **OS commands should not be built from input.**
 
-Reports OS commands built from non-constant values via `Runtime.exec`, `ProcessBuilder(...)` or `ProcessBuilder.command(...)`. Invoking a shell (`sh -c`, `cmd /c`) with a non-constant argument is reported with a stronger message. Commands made of constant strings only are fine.
+Reports OS commands that the code builds from non-constant values. The rule examines `Runtime.exec`, `ProcessBuilder(...)` and `ProcessBuilder.command(...)`. When the file imports `org.apache.commons.exec`, it also examines `CommandLine.parse(...)`. When the file imports `org.zeroturnaround.exec`, it also examines `ProcessExecutor().command(...)` and `commandSplit(...)`. A shell (`sh -c`, `cmd /c`) with a non-constant argument gets a stronger message. Commands that only use constant strings are safe. `CommandLine("x").addArgument(...)` is safe. Do not pass input to a shell, as the OWASP OS Command Injection Defense cheat sheet says.
 
 **Noncompliant**
 
 ```kotlin
 Runtime.getRuntime().exec("ls $dir")
 ProcessBuilder("sh", "-c", "ping $host")
+CommandLine.parse("ping $host")
 ```
 
 **Compliant**
@@ -378,6 +380,7 @@ ProcessBuilder("sh", "-c", "ping $host")
 ```kotlin
 Runtime.getRuntime().exec(arrayOf("ls", "-l"))
 ProcessBuilder("ping", "-c", "1", "localhost")
+CommandLine("ping").addArgument("localhost")
 ```
 
 | Option | Default | Description |
@@ -441,12 +444,18 @@ Source: [`DynamicCodeEvaluation.kt`](../../security-scanner-core/src/main/kotlin
 
 **LDAP filters should not be built from input.**
 
-Reports LDAP filters built from dynamic strings (for example `"(uid=$username)"`) and passed to `search`, as in JNDI `DirContext.search`. The name is shared with Spring's `LdapTemplate.search`, so that is reported here too. Values wrapped in an LDAP encoder such as `encodeForLDAP(...)` or `filterEncode(...)` are fine. Other Spring LDAP methods are covered by the Spring rule set.
+Reports LDAP filters and LDAP names that the code builds from dynamic strings. A filter looks like `"(uid=$username)"`. The rule examines filters that go to `search`, as in JNDI `DirContext.search`. The name is the same in Spring `LdapTemplate.search`, so the rule examines that call too.
+
+The rule also examines distinguished names (DNs) such as `"uid=$user,ou=people"`. It reports a dynamic DN in the first argument of `search` when the second argument is a filter or the file imports `javax.naming` and the call has three arguments. It reports a dynamic DN in `lookup`, `bind`, `rebind`, `unbind` and `createSubcontext` when the file imports `javax.naming` or `jakarta.naming`. It also reports a dynamic DN in `LdapName(...)`.
+
+A value is safe when an LDAP encoder wraps it. Examples are `encodeForLDAP(...)` and `filterEncode(...)` for filters, and `encodeForDN(...)` and `Rdn.escapeValue(...)` for DNs. Use filter arguments (`{0}`), as the OWASP LDAP Injection Prevention cheat sheet says. The Spring rule set covers the other Spring LDAP methods.
 
 **Noncompliant**
 
 ```kotlin
 ctx.search("ou=people", "(uid=$username)", SearchControls())
+ctx.lookup("uid=$username,ou=people,dc=example,dc=com")
+LdapName("uid=$username,ou=people")
 ```
 
 **Compliant**
@@ -454,6 +463,7 @@ ctx.search("ou=people", "(uid=$username)", SearchControls())
 ```kotlin
 ctx.search("ou=people", "(uid=${encodeForLDAP(username)})", SearchControls())
 ctx.search("ou=people", "(uid={0})", arrayOf(username), SearchControls())
+ctx.lookup("uid=${Rdn.escapeValue(username)},ou=people,dc=example,dc=com")
 ```
 
 | Option | Default | Description |
@@ -461,10 +471,47 @@ ctx.search("ou=people", "(uid={0})", arrayOf(username), SearchControls())
 | `active` | `true` | Whether the rule is enabled. |
 | `sinkMethods` | `search` | Simple names of methods that take an LDAP filter string. |
 | `encoders` | `encodeForLDAP`, `filterEncode` | Simple names of functions that escape a value for use in an LDAP filter. |
+| `dnMethods` | `lookup`, `bind`, `rebind`, `unbind`, `createSubcontext` | Simple names of JNDI methods that take a distinguished name as first argument. |
+| `dnEncoders` | `encodeForDN`, `nameEncode`, `escapeValue` | Simple names of functions that escape a value for use in a distinguished name. |
 
 Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#ldapinjection)
 
 Source: [`LdapInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/LdapInjection.kt)
+
+### NoSqlInjection
+
+**NoSQL queries should not be built from dynamic strings.**
+
+Reports queries for the MongoDB and Elasticsearch driver APIs that the code builds from dynamic strings. Dynamic means a string template, a concatenation with non-constants, `String.format`, or one local `val` that holds such a string.
+
+MongoDB: `Document.parse`, `BsonDocument.parse` and `BasicDBObject.parse` parse a JSON string. `Filters.where` runs JavaScript on the server. `Filters.regex` can cause regex injection and ReDoS. Elasticsearch: `QueryBuilders.wrapperQuery` and `wrapper` (when the file imports `co.elastic` or `org.elasticsearch`) accept a raw JSON query. A constant string is safe. A pattern wrapped in `Pattern.quote(...)` is safe. Pass values as parameters with the query builders, as the OWASP NoSQL Security cheat sheet says. The Spring rule set covers the Spring Data APIs.
+
+**Noncompliant**
+
+```kotlin
+Document.parse("{ 'name': '$name' }")
+Filters.where("this.name == '$name'")
+Filters.regex("name", "^$prefix")
+QueryBuilders.wrapperQuery("{ \"term\": { \"name\": \"$name\" } }")
+```
+
+**Compliant**
+
+```kotlin
+Filters.eq("name", name)
+Filters.regex("name", "^" + Pattern.quote(prefix))
+Document.parse("{ 'active': true }")
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `active` | `true` | Whether the rule is enabled. |
+| `parseReceivers` | `Document`, `BasicDBObject`, `BsonDocument` | Receivers of 'parse' that turn a JSON string into a MongoDB document. |
+| `regexQuoteFunctions` | `quote`, `escape` | Simple names of functions that make a regex pattern literal. |
+
+Same rule name in: [security-scanner-spring](../security-scanner-spring/rules.md#nosqlinjection)
+
+Source: [`NoSqlInjection.kt`](../../security-scanner-core/src/main/kotlin/nl/makan1869/securityscanner/core/injection/NoSqlInjection.kt)
 
 ### ReflectedXss
 
@@ -497,7 +544,9 @@ Source: [`ReflectedXss.kt`](../../security-scanner-core/src/main/kotlin/nl/makan
 
 **SQL queries should not be built from dynamic strings.**
 
-Reports SQL, JPQL and HQL strings that are built dynamically (string templates, concatenation with non-constants or `String.format`) and passed as the query to JDBC, JPA, Hibernate or jOOQ. A local `val` holding such a string that is passed on in the same function is reported as well. Templates that only interpolate `const val`s are fine. Spring specific APIs are covered by the Spring rule set.
+Reports SQL, JPQL and HQL strings that the code builds dynamically. Examples are string templates, concatenation with non-constants and `String.format`. The rule examines queries that go to JDBC, JPA, Hibernate or jOOQ. It also examines a local `val` that holds such a string and that the same function passes on. Templates that only use `const val`s are safe.
+
+The rule also examines the plain-SQL escape hatches of other libraries. These are jOOQ `DSL.sql`, `field`, `condition`, `table` and `query`, Hibernate `Restrictions.sqlRestriction`, `Projections.sqlProjection`, Querydsl `Expressions.stringTemplate` and the other template methods, JetBrains Exposed `exec`, and Cassandra `SimpleStatement` and session `prepare`. The rule reports them only when the file imports the library or the receiver has the exact name. A template with `{0}` placeholders and constant text is safe. Use bind parameters, as the OWASP SQL Injection Prevention and Query Parameterization cheat sheets say. The Spring rule set covers the Spring specific APIs.
 
 **Noncompliant**
 
@@ -506,6 +555,8 @@ connection.prepareStatement("SELECT * FROM users WHERE name = '$name'")
 entityManager.createQuery("FROM User u WHERE u.name = '" + name + "'")
 val sql = "DELETE FROM orders WHERE id = $id"
 statement.executeUpdate(sql)
+DSL.sql("SELECT * FROM users WHERE name = '$name'")
+Restrictions.sqlRestriction("name = '$name'")
 ```
 
 **Compliant**
@@ -514,6 +565,7 @@ statement.executeUpdate(sql)
 connection.prepareStatement("SELECT * FROM users WHERE name = ?")
 entityManager.createQuery("FROM User u WHERE u.name = :name").setParameter("name", name)
 statement.executeQuery("SELECT * FROM $TABLE") // TABLE is a const val
+DSL.sql("SELECT * FROM users WHERE name = {0}", name)
 ```
 
 | Option | Default | Description |

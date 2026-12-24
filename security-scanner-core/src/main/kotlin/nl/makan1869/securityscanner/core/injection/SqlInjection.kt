@@ -5,15 +5,27 @@ import dev.detekt.api.Configuration
 import dev.detekt.api.config
 import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
+import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.dynamicSqlSinkName
+import nl.makan1869.securityscanner.psi.hasDynamicSqlArgument
+import nl.makan1869.securityscanner.psi.importsAny
+import nl.makan1869.securityscanner.psi.receiverName
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports SQL, JPQL and HQL strings that are built dynamically (string templates, concatenation
- * with non-constants or `String.format`) and passed as the query to JDBC, JPA, Hibernate or jOOQ. A
- * local `val` holding such a string that is passed on in the same function is reported as well.
- * Templates that only interpolate `const val`s are fine. Spring specific APIs are covered by the
- * Spring rule set.
+ * Reports SQL, JPQL and HQL strings that the code builds dynamically. Examples are string
+ * templates, concatenation with non-constants and `String.format`. The rule examines queries that
+ * go to JDBC, JPA, Hibernate or jOOQ. It also examines a local `val` that holds such a string and
+ * that the same function passes on. Templates that only use `const val`s are safe.
+ *
+ * The rule also examines the plain-SQL escape hatches of other libraries. These are jOOQ `DSL.sql`,
+ * `field`, `condition`, `table` and `query`, Hibernate `Restrictions.sqlRestriction`,
+ * `Projections.sqlProjection`, Querydsl `Expressions.stringTemplate` and the other template
+ * methods, JetBrains Exposed `exec`, and Cassandra `SimpleStatement` and session `prepare`. The
+ * rule reports them only when the file imports the library or the receiver has the exact name. A
+ * template with `{0}` placeholders and constant text is safe. Use bind parameters, as the OWASP SQL
+ * Injection Prevention and Query Parameterization cheat sheets say. The Spring rule set covers the
+ * Spring specific APIs.
  *
  * Noncompliant:
  * ```kotlin
@@ -21,6 +33,8 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * entityManager.createQuery("FROM User u WHERE u.name = '" + name + "'")
  * val sql = "DELETE FROM orders WHERE id = $id"
  * statement.executeUpdate(sql)
+ * DSL.sql("SELECT * FROM users WHERE name = '$name'")
+ * Restrictions.sqlRestriction("name = '$name'")
  * ```
  *
  * Compliant:
@@ -28,6 +42,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * connection.prepareStatement("SELECT * FROM users WHERE name = ?")
  * entityManager.createQuery("FROM User u WHERE u.name = :name").setParameter("name", name)
  * statement.executeQuery("SELECT * FROM $TABLE") // TABLE is a const val
+ * DSL.sql("SELECT * FROM users WHERE name = {0}", name)
  * ```
  */
 class SqlInjection(config: Config) :
@@ -42,17 +57,50 @@ class SqlInjection(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    val name = expression.dynamicSqlSinkName(sinkMethods)
+    val name = expression.dynamicSqlSinkName(sinkMethods) ?: expression.escapeHatchName()
     if (name != null) {
       report(
           expression,
           "'$name' receives a SQL string built from dynamic values; this allows SQL injection. " +
-              "Use bind parameters (? / :name) and pass the values separately.",
+              "Use bind parameters (? / :name). Pass the values separately.",
       )
     }
   }
 
+  // The name of a plain-SQL escape hatch call that gets a dynamic SQL string, or null.
+  private fun KtCallExpression.escapeHatchName(): String? {
+    val name = calleeName
+    return if (name != null && isEscapeHatch(name) && hasDynamicSqlArgument()) name else null
+  }
+
+  private fun KtCallExpression.isJooq(receiver: String?): Boolean =
+      receiver == "DSL" ||
+          importsAny("org.jooq") && (receiver == null || !JDBC_RECEIVER.matches(receiver))
+
+  private fun KtCallExpression.isEscapeHatch(name: String): Boolean {
+    val receiver = receiverName
+    return when {
+      name in JOOQ_PLAIN_SQL -> isJooq(receiver)
+      receiver == "Restrictions" -> name == "sqlRestriction"
+      receiver == "Projections" -> name == "sqlProjection"
+      receiver == "Expressions" -> name in QUERYDSL_TEMPLATES
+      receiver == "SimpleStatement" -> name == "newInstance" || name == "builder"
+      name == "exec" -> importsAny("org.jetbrains.exposed")
+      name in CASSANDRA_SESSION_METHODS ->
+          receiver != null && SESSION_RECEIVER.matches(receiver) && importsAny("com.datastax")
+      else -> false
+    }
+  }
+
   private companion object {
+    val JOOQ_PLAIN_SQL = setOf("sql", "field", "condition", "table", "query", "resultQuery")
+    val QUERYDSL_TEMPLATES =
+        setOf("stringTemplate", "booleanTemplate", "numberTemplate", "template")
+    val CASSANDRA_SESSION_METHODS = setOf("prepare", "execute", "prepareAsync", "executeAsync")
+    val SESSION_RECEIVER = Regex("(?i).*session.*")
+
+    // Spring JDBC receivers. The Spring rule set covers them.
+    val JDBC_RECEIVER = Regex("(?i).*(jdbc|template|operations|client).*")
     val DEFAULT_SINK_METHODS =
         listOf(
             "execute",

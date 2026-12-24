@@ -540,13 +540,19 @@ Source: [`WeakPasswordEncoder.kt`](../../security-scanner-spring/src/main/kotlin
 
 **LDAP filters should not be built from input.**
 
-Reports LDAP filters built from dynamic strings (for example `"(uid=$username)"`) and passed to Spring LDAP specific methods such as `searchForObject`, `authenticate`, `find` or `LdapQueryBuilder...filter(...)`. Values wrapped in `LdapEncoder.filterEncode(...)` are fine. The shared `search` method is covered by the core rule set.
+Reports LDAP filters and LDAP names that the code builds from dynamic strings. The rule examines Spring LDAP methods such as `searchForObject`, `authenticate`, `find`, `findOne` and `LdapQueryBuilder...filter(...)`. A filter looks like `"(uid=$username)"`. A value is safe when `LdapEncoder.filterEncode(...)` wraps it.
+
+The rule also examines distinguished names (DNs) such as `"uid=$user,ou=people"`. It reports a dynamic DN in `LdapUtils.newLdapName(...)` and `LdapNameBuilder.newInstance(...)`. It reports a dynamic DN in `lookup`, `bind`, `rebind` and `unbind` when the receiver is named like an `ldapTemplate`, or when the file imports `org.springframework.ldap` and does not import `javax.naming`. A value is safe when `LdapEncoder.nameEncode(...)`, `encodeForDN(...)` or `Rdn.escapeValue(...)` wraps it. `LdapNameBuilder.add(key, value)` is safe.
+
+Use query builders and encoders, as the OWASP LDAP Injection Prevention cheat sheet says. The core rule set covers the shared `search` method and the JNDI names.
 
 **Noncompliant**
 
 ```kotlin
 ldapTemplate.authenticate("", "(uid=$username)", password)
 ldapTemplate.findOne(query().filter("(uid=$username)"), Person::class.java)
+ldapTemplate.lookup("uid=$username,ou=people")
+LdapNameBuilder.newInstance("ou=people,uid=$username")
 ```
 
 **Compliant**
@@ -554,6 +560,7 @@ ldapTemplate.findOne(query().filter("(uid=$username)"), Person::class.java)
 ```kotlin
 ldapTemplate.findOne(query().where("uid").`is`(username), Person::class.java)
 ldapTemplate.authenticate("", "(uid=${LdapEncoder.filterEncode(username)})", password)
+ldapTemplate.lookup(LdapNameBuilder.newInstance("ou=people").add("uid", username).build())
 ```
 
 | Option | Default | Description |
@@ -561,6 +568,9 @@ ldapTemplate.authenticate("", "(uid=${LdapEncoder.filterEncode(username)})", pas
 | `active` | `true` | Whether the rule is enabled. |
 | `sinkMethods` | `searchForObject`, `searchForContext`, `authenticate`, `find`, `findOne`, `filter` | Simple names of Spring LDAP methods that take an LDAP filter string. |
 | `encoders` | `filterEncode` | Simple names of functions that escape a value for use in an LDAP filter. |
+| `dnEncoders` | `nameEncode`, `encodeForDN`, `escapeValue` | Simple names of functions that escape a value for use in a distinguished name. |
+| `dnMethods` | `lookup`, `bind`, `rebind`, `unbind` | Simple names of LdapTemplate methods that take a distinguished name. |
+| `ldapTemplateReceiverPattern` | `(?i).*(ldaptemplate\|ldapoperations).*` | Receiver names that denote an LdapTemplate or LdapOperations. |
 
 Same rule name in: [security-scanner-core](../security-scanner-core/rules.md#ldapinjection)
 
@@ -570,18 +580,20 @@ Source: [`LdapInjection.kt`](../../security-scanner-spring/src/main/kotlin/nl/ma
 
 **NoSQL queries should not be built from dynamic strings.**
 
-Reports queries for document stores that are built from dynamic strings (string templates, concatenation with non-constants, one local `val` hop) or from the parameters of a request handler.
+Reports queries for document stores that the code builds from dynamic strings or from request input. The rule examines the Spring Data APIs. The core rule set covers the MongoDB and Elasticsearch driver APIs (`Document.parse`, `Filters.where`, `wrapperQuery` and others).
 
-MongoDB: `BasicQuery`, `BasicUpdate`, `Document.parse`, `BasicDBObject.parse`, `executeCommand`, `$where` clauses with a non-constant value, and `regex(..)` with user input. Elasticsearch: `StringQuery`, `wrapperQuery` and `wrapper`. A constant `regex` pattern is fine.
+MongoDB: the rule examines `BasicQuery`, `BasicUpdate`, `executeCommand`, `$where` clauses with a non-constant value, and `regex(..)` with user input. A constant `regex` pattern is safe. Elasticsearch: the rule examines `StringQuery`. The rule examines dynamic strings (string templates, concatenation with non-constants, one local `val` hop) and parameters of a request handler.
+
+The rule also reports operator injection. A parameter of a request handler can have the declared type `Map`, `MutableMap`, `Document`, `BasicDBObject`, `JsonNode`, `ObjectNode` or `Any`. The parameter must have a request annotation such as `@RequestBody`. If the code passes such a parameter (or `param[...]` or `param.get(..)`) as a value to `Criteria.where(..).is/eq/ne/in(..)`, `Query(..)`, `Document(..)` or `BasicDBObject(..)`, the client can send query operators such as `{"$ne": null}`. Use a parameter of a simple type such as `String`. This follows the OWASP NoSQL Security cheat sheet. For a `Map<String, String>`, the rule reports `param[...]` only when the code passes the whole map.
 
 **Noncompliant**
 
 ```kotlin
 mongoTemplate.find(BasicQuery("{ 'name': '$name' }"), User::class.java)
-Document.parse("{ 'age': $age }")
 Query(Criteria.where("name").regex(pattern)) // pattern is a @RequestParam
 Criteria.where("\$where").`is`("this.name == '$name'")
 operations.search(StringQuery("{ \"match\": { \"name\": \"$name\" } }"), User::class.java)
+fun login(@RequestBody body: Map<String, Any>) = Query(Criteria.where("user").`is`(body["user"]))
 ```
 
 **Compliant**
@@ -590,15 +602,17 @@ operations.search(StringQuery("{ \"match\": { \"name\": \"$name\" } }"), User::c
 mongoTemplate.find(Query(Criteria.where("name").`is`(name)), User::class.java)
 Query(Criteria.where("name").regex(Pattern.quote(pattern)))
 operations.search(NativeQuery.builder().withQuery(matchQuery(name)).build(), User::class.java)
+fun login(@RequestBody body: LoginRequest) = Query(Criteria.where("user").`is`(body.user))
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `active` | `true` | Whether the rule is enabled. |
 | `mongoSinks` | `BasicQuery`, `BasicUpdate`, `executeCommand` | Simple names of MongoDB methods and constructors that take a JSON string. |
-| `elasticsearchSinks` | `StringQuery`, `wrapperQuery`, `wrapper` | Simple names of Elasticsearch methods and constructors that take a JSON string. |
-| `parseReceivers` | `Document`, `BasicDBObject`, `BsonDocument` | Receivers of 'parse' that turn a JSON string into a MongoDB document. |
+| `elasticsearchSinks` | `StringQuery` | Simple names of Elasticsearch methods and constructors that take a JSON string. |
 | `regexQuoteFunctions` | `quote`, `escape` | Simple names of functions that make a regex pattern literal. |
+
+Same rule name in: [security-scanner-core](../security-scanner-core/rules.md#nosqlinjection)
 
 Source: [`NoSqlInjection.kt`](../../security-scanner-spring/src/main/kotlin/nl/makan1869/securityscanner/spring/injection/NoSqlInjection.kt)
 
@@ -692,7 +706,9 @@ Source: [`SpelInjection.kt`](../../security-scanner-spring/src/main/kotlin/nl/ma
 
 **SQL queries should not be built from dynamic strings.**
 
-Reports SQL strings that are built dynamically (string templates, concatenation with non-constants or `String.format`) and passed as the query to Spring `JdbcTemplate`, `NamedParameterJdbcTemplate`, `JdbcClient` or the R2DBC `DatabaseClient`. A local `val` holding such a string that is passed on in the same function is reported as well. Templates that only interpolate `const val`s are fine. Plain JDBC, JPA, Hibernate and jOOQ are covered by the core rule set.
+Reports SQL strings that are built dynamically (string templates, concatenation with non-constants or `String.format`) and passed as the query to Spring `JdbcTemplate`, `NamedParameterJdbcTemplate`, `JdbcClient` or the R2DBC `DatabaseClient`. A local `val` holding such a string that is passed on in the same function is reported as well. Templates that only interpolate `const val`s are fine. The core rule set covers plain JDBC, JPA, Hibernate and jOOQ. A `sql` call on `DSL`, or in a file that imports `org.jooq`, is a jOOQ call and is not reported here.
+
+The rule also examines the names that `SimpleJdbcCall` and `SimpleJdbcInsert` use: `withProcedureName`, `withFunctionName`, `withSchemaName`, `withCatalogName` and `withTableName`. It reports them when the argument is a dynamic string or a parameter of a request handler. A constant is safe. Use bind parameters and allow-lists for names, as the OWASP SQL Injection Prevention and Query Parameterization cheat sheets say.
 
 `query` and `update` also exist in other libraries (the Vert.x SQL client, Panache), so they are only checked when the receiver looks like a `JdbcTemplate` / `JdbcOperations`: its name, or the declared type of the parameter, property or local `val` it refers to, matches `templateReceiverPattern`.
 
@@ -703,6 +719,7 @@ jdbcTemplate.queryForList("SELECT * FROM users WHERE name = '$name'")
 jdbcClient.sql("DELETE FROM orders WHERE id = $id")
 val sql = "DELETE FROM orders WHERE id = $id"
 jdbcTemplate.update(sql)
+SimpleJdbcCall(dataSource).withProcedureName("proc_$name")
 ```
 
 **Compliant**
@@ -711,6 +728,7 @@ jdbcTemplate.update(sql)
 jdbcTemplate.queryForList("SELECT * FROM users WHERE name = ?", name)
 jdbcClient.sql("SELECT * FROM users WHERE name = :name").param("name", name)
 jdbcTemplate.queryForList("SELECT * FROM $TABLE") // TABLE is a const val
+SimpleJdbcCall(dataSource).withProcedureName("find_users")
 ```
 
 | Option | Default | Description |

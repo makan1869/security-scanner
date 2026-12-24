@@ -134,4 +134,38 @@ class SqlInjectionTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(5)
   }
+
+  @Test
+  fun `reports dynamic simple jdbc names`() {
+    val code =
+        """
+        import org.springframework.jdbc.core.simple.SimpleJdbcCall
+
+        @GetMapping("/x")
+        fun f(ds: DataSource, n: String, @RequestParam proc: String) {
+            SimpleJdbcCall(ds).withProcedureName("p_${'$'}n")
+            SimpleJdbcCall(ds).withFunctionName(proc).withSchemaName("s_" + n)
+            SimpleJdbcCall(ds).withCatalogName(proc)
+            SimpleJdbcInsert(ds).withTableName("t_${'$'}n")
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).hasSize(5)
+  }
+
+  @Test
+  fun `does not report constant simple jdbc names and look-alikes`() {
+    val code =
+        """
+        fun f(ds: DataSource, n: String) {
+            SimpleJdbcCall(ds).withProcedureName("find_users").withSchemaName(SCHEMA)
+            SimpleJdbcInsert(ds).withTableName("users")
+            SimpleJdbcInsert(ds).withTableName(n)
+            builder.withTableName("t_${'$'}n")
+            DSL.sql("SELECT * FROM t WHERE n = '${'$'}n'")
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).isEmpty()
+  }
 }

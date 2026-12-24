@@ -52,6 +52,16 @@ security-scanner-spring:
       - 'filter'
     encoders:
       - 'filterEncode'
+    dnEncoders:
+      - 'nameEncode'
+      - 'encodeForDN'
+      - 'escapeValue'
+    dnMethods:
+      - 'lookup'
+      - 'bind'
+      - 'rebind'
+      - 'unbind'
+    ldapTemplateReceiverPattern: '(?i).*(ldaptemplate|ldapoperations).*'
   NoSqlInjection:
     active: true
     mongoSinks:
@@ -60,12 +70,6 @@ security-scanner-spring:
       - 'executeCommand'
     elasticsearchSinks:
       - 'StringQuery'
-      - 'wrapperQuery'
-      - 'wrapper'
-    parseReceivers:
-      - 'Document'
-      - 'BasicDBObject'
-      - 'BsonDocument'
     regexQuoteFunctions:
       - 'quote'
       - 'escape'

@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
@@ -141,3 +142,27 @@ fun KtExpression.isCallTo(names: Set<String>): Boolean =
       is KtDotQualifiedExpression -> expression.selectorName in names
       else -> false
     }
+
+/**
+ * `true` if the file of this element imports one of the [packages] or a type below it. Star imports
+ * such as `org.jooq.*` count.
+ */
+@InternalSecurityScannerApi
+fun PsiElement.importsAny(vararg packages: String): Boolean {
+  val file = containingFile as? KtFile ?: return false
+  return file.importDirectives.any { directive ->
+    val imported = directive.importedFqName?.asString()
+    imported != null && packages.any { imported == it || imported.startsWith("$it.") }
+  }
+}
+
+/**
+ * `true` if this expression builds an LDAP distinguished name from dynamic parts, for example
+ * `"uid=$name,ou=x"`. The function follows one local `val`. At least one dynamic part must not be a
+ * call to one of the [encoders]. The literal text must contain an `=`, or the string is not a name.
+ */
+@InternalSecurityScannerApi
+fun KtExpression.hasUnencodedDynamicDn(encoders: Set<String>): Boolean {
+  val parts = resolveLocalValue().dynamicStringParts() ?: return false
+  return '=' in parts.literal && parts.dynamic.any { !it.isCallTo(encoders) }
+}

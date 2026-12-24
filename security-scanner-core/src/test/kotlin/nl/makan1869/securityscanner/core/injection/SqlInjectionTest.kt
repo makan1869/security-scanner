@@ -116,4 +116,87 @@ class SqlInjectionTest {
             .trimIndent()
     assertThat(lint(code)).isEmpty()
   }
+
+  @Test
+  fun `reports plain sql escape hatches`() {
+    val code =
+        """
+        import org.jooq.impl.DSL
+        import org.hibernate.criterion.Restrictions
+        import com.querydsl.core.types.dsl.Expressions
+
+        fun f(n: String, dsl: DSLContext, session: CqlSession) {
+            DSL.sql("SELECT * FROM t WHERE n = '${'$'}n'")
+            dsl.field("lower(" + n + ")")
+            dsl.condition("a = ${'$'}n")
+            dsl.table("t_${'$'}n")
+            Restrictions.sqlRestriction("n = '${'$'}n'")
+            Projections.sqlProjection("max(${'$'}n) as m", arrayOf("m"), arrayOf())
+            Expressions.stringTemplate("lower(${'$'}n)")
+            Expressions.booleanTemplate("${'$'}n = {0}", x)
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).hasSize(8)
+  }
+
+  @Test
+  fun `reports exposed and cassandra plain sql`() {
+    val code =
+        """
+        import org.jetbrains.exposed.sql.transactions.transaction
+        import com.datastax.oss.driver.api.core.CqlSession
+
+        fun f(n: String, cqlSession: CqlSession, session: CqlSession) {
+            transaction { exec("DELETE FROM t WHERE n = '${'$'}n'") }
+            SimpleStatement.newInstance("SELECT * FROM t WHERE n = '${'$'}n'")
+            SimpleStatement.builder("SELECT * FROM t WHERE n = '${'$'}n'")
+            cqlSession.prepare("SELECT * FROM t WHERE n = '${'$'}n'")
+            session.execute("SELECT * FROM t WHERE n = '${'$'}n'")
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).hasSize(5)
+  }
+
+  @Test
+  fun `does not report safe plain sql escape hatches`() {
+    val code =
+        """
+        import org.jooq.impl.DSL
+
+        const val T = "t"
+
+        fun f(n: String, dsl: DSLContext, jdbcTemplate: JdbcTemplate) {
+            DSL.sql("SELECT * FROM t WHERE n = {0}", n)
+            dsl.field("lower(a)")
+            dsl.table("${'$'}T")
+            dsl.condition(n)
+            jdbcTemplate.query("SELECT * FROM t WHERE n = '${'$'}n'", mapper)
+            Restrictions.sqlRestriction("n = ?", n, StringType)
+            Expressions.stringTemplate("lower({0})", path)
+            Expressions.stringTemplate(n)
+            exec("DELETE FROM t WHERE n = '${'$'}n'")
+            session.prepare("SELECT * FROM t WHERE n = '${'$'}n'")
+            Foo.sqlRestriction("n = '${'$'}n'")
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).isEmpty()
+  }
+
+  @Test
+  fun `does not report libraries that share names without the import`() {
+    val code =
+        """
+        fun f(n: String, dsl: Foo, session: Bar) {
+            dsl.field("lower(${'$'}n)")
+            exec("DELETE FROM t WHERE n = '${'$'}n'")
+            session.prepare("x ${'$'}n")
+            SimpleStatement.newInstance("SELECT '${'$'}n'")
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).hasSize(1)
+  }
 }

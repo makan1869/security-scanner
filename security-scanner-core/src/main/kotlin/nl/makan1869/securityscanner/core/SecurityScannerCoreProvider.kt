@@ -18,6 +18,7 @@ import nl.makan1869.securityscanner.core.injection.CommandInjection
 import nl.makan1869.securityscanner.core.injection.ConstraintViolationTemplateInjection
 import nl.makan1869.securityscanner.core.injection.DynamicCodeEvaluation
 import nl.makan1869.securityscanner.core.injection.LdapInjection
+import nl.makan1869.securityscanner.core.injection.NoSqlInjection
 import nl.makan1869.securityscanner.core.injection.ReflectedXss
 import nl.makan1869.securityscanner.core.injection.SqlInjection
 import nl.makan1869.securityscanner.core.injection.TemplateInjection
@@ -57,6 +58,7 @@ class SecurityScannerCoreProvider : RuleSetProvider {
               ::ConstraintViolationTemplateInjection,
               ::DynamicCodeEvaluation,
               ::LdapInjection,
+              ::NoSqlInjection,
               ::ReflectedXss,
               ::SqlInjection,
               ::TemplateInjection,

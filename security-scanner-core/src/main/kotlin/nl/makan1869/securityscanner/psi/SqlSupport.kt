@@ -12,11 +12,13 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 @InternalSecurityScannerApi
 fun KtCallExpression.dynamicSqlSinkName(sinkMethods: Collection<String>): String? {
   val name = calleeName
-  val parts =
-      if (name != null && name in sinkMethods) {
-        argument(0, "sql")?.resolveLocalValue()?.dynamicStringParts()
-      } else {
-        null
-      }
-  return if (parts != null && parts.literal.isNotBlank()) name else null
+  return if (name != null && name in sinkMethods && hasDynamicSqlArgument()) name else null
 }
+
+/**
+ * `true` if the SQL argument of this call (the argument named `sql` or the first one) is a string
+ * built from non-constant values with some literal text, directly or through a local `val`.
+ */
+@InternalSecurityScannerApi
+fun KtCallExpression.hasDynamicSqlArgument(): Boolean =
+    argument(0, "sql")?.resolveLocalValue()?.dynamicStringParts()?.literal?.isNotBlank() == true

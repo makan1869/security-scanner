@@ -77,4 +77,47 @@ class LdapInjectionTest {
             .trimIndent()
     assertThat(lint(code)).isEmpty()
   }
+
+  @Test
+  fun `reports dynamic names in spring ldap apis`() {
+    val code =
+        """
+        import org.springframework.ldap.core.LdapTemplate
+
+        fun f(ldapTemplate: LdapTemplate, template: LdapTemplate, u: String) {
+            LdapUtils.newLdapName("uid=${'$'}u,ou=people")
+            LdapNameBuilder.newInstance("uid=${'$'}u,ou=people")
+            ldapTemplate.lookup("uid=${'$'}u,ou=people")
+            ldapTemplate.bind("uid=" + u + ",ou=people", obj, attrs)
+            template.rebind("uid=${'$'}u,ou=people", obj, attrs)
+            template.unbind("uid=${'$'}u,ou=people")
+        }
+        """
+            .trimIndent()
+    val findings = lint(code)
+    assertThat(findings).hasSize(6)
+    assertThat(findings.first().message).contains("name")
+  }
+
+  @Test
+  fun `does not report escaped names, name builder and jndi contexts`() {
+    val code =
+        """
+        import org.springframework.ldap.core.LdapTemplate
+        import javax.naming.directory.DirContext
+
+        fun f(ldapTemplate: LdapTemplate, ctx: DirContext, u: String) {
+            LdapUtils.newLdapName("uid=${'$'}{LdapEncoder.nameEncode(u)},ou=people")
+            LdapNameBuilder.newInstance("ou=people").add("uid", u).build()
+            LdapNameBuilder.newInstance("ou=people")
+            ldapTemplate.lookup("uid=${'$'}{Rdn.escapeValue(u)},ou=people")
+            ldapTemplate.lookup("uid=admin,ou=people")
+            ldapTemplate.lookup(u)
+            ctx.lookup("uid=${'$'}u,ou=people")
+            other.newInstance("uid=${'$'}u")
+        }
+        """
+            .trimIndent()
+    assertThat(lint(code)).isEmpty()
+  }
 }

@@ -55,6 +55,25 @@ security-scanner-core:
     encoders:
       - 'encodeForLDAP'
       - 'filterEncode'
+    dnMethods:
+      - 'lookup'
+      - 'bind'
+      - 'rebind'
+      - 'unbind'
+      - 'createSubcontext'
+    dnEncoders:
+      - 'encodeForDN'
+      - 'nameEncode'
+      - 'escapeValue'
+  NoSqlInjection:
+    active: true
+    parseReceivers:
+      - 'Document'
+      - 'BasicDBObject'
+      - 'BsonDocument'
+    regexQuoteFunctions:
+      - 'quote'
+      - 'escape'
   ReflectedXss:
     active: true
     encoders:

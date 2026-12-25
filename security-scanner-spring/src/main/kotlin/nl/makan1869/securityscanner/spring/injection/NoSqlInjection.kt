@@ -39,17 +39,19 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * MongoDB: the rule examines `BasicQuery`, `BasicUpdate`, `executeCommand`, `$where` clauses with a
  * non-constant value, and `regex(..)` with user input. A constant `regex` pattern is safe.
  * Elasticsearch: the rule examines `StringQuery`. The rule examines dynamic strings (string
- * templates, concatenation with non-constants, one local `val` hop) and parameters of a request
+ * templates, concatenation with non-constants, one local `val` step) and parameters of a request
  * handler.
  *
  * The rule also reports operator injection. A parameter of a request handler can have the declared
  * type `Map`, `MutableMap`, `Document`, `BasicDBObject`, `JsonNode`, `ObjectNode` or `Any`. The
- * parameter must have a request annotation such as `@RequestBody`. If the code passes such a
+ * parameter must have a request annotation such as `@RequestBody`. The code can pass such a
  * parameter (or `param[...]` or `param.get(..)`) as a value to
- * `Criteria.where(..).is/eq/ne/in(..)`, `Query(..)`, `Document(..)` or `BasicDBObject(..)`, the
- * client can send query operators such as `{"$ne": null}`. Use a parameter of a simple type such as
- * `String`. This follows the OWASP NoSQL Security cheat sheet. For a `Map<String, String>`, the
- * rule reports `param[...]` only when the code passes the whole map.
+ * `Criteria.where(..).is/eq/ne/in(..)`, `Query(..)`, `Document(..)` or `BasicDBObject(..)`. Then
+ * the client can send query operators such as `{"$ne": null}`.
+ *
+ * Use a parameter of a simple type such as `String`. This follows the OWASP NoSQL Security cheat
+ * sheet. For a `Map<String, String>`, the rule reports `param[...]` only when the code passes the
+ * whole map.
  *
  * Noncompliant:
  * ```kotlin
@@ -72,7 +74,7 @@ class NoSqlInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "NoSQL queries should not be built from dynamic strings.",
+        "Do not build NoSQL queries from dynamic strings.",
     ) {
 
   @Configuration("simple names of MongoDB methods and constructors that take a JSON string")
@@ -116,7 +118,7 @@ class NoSqlInjection(config: Config) :
     if (unsafe) {
       report(
           call,
-          "'${call.calleeName}' receives a client-controlled object as query value; the client " +
+          "'${call.calleeName}' receives a client-controlled object as query value. The client " +
               "can inject NoSQL operators such as \$ne. Bind the request to a typed class or a " +
               "simple type such as String.",
       )
@@ -175,8 +177,8 @@ class NoSqlInjection(config: Config) :
     if (argument.isDynamicOrUserInput()) {
       report(
           call,
-          "'$name' receives a $store query built from dynamic values; this allows NoSQL " +
-              "injection. Use the Criteria / Query builders and pass values as parameters.",
+          "'$name' receives a $store query built from dynamic values. This allows NoSQL " +
+              "injection. Use the Criteria / Query builders. Pass values as parameters.",
       )
     }
   }
@@ -190,8 +192,9 @@ class NoSqlInjection(config: Config) :
     if (parts.any { !it.isCallTo(quotes) && it.referencesAny(userInput) }) {
       report(
           call,
-          "'regex' receives a $MONGODB pattern built from user input; this allows regex " +
-              "injection and ReDoS. Wrap the value in Pattern.quote() or use an exact match.",
+          "'regex' receives a $MONGODB pattern built from user input. This allows regex " +
+              "injection and ReDoS. Wrap the value in Pattern.quote(). " +
+              "Alternatively, use an exact match.",
       )
     }
   }
@@ -201,7 +204,7 @@ class NoSqlInjection(config: Config) :
     if (value.isConstantLike(call.constantNames()) || !call.followsWhereClause()) return
     report(
         call,
-        "'\$where' clause receives a dynamic $MONGODB value; this runs server-side JavaScript " +
+        "'\$where' clause receives a dynamic $MONGODB value. This runs server-side JavaScript " +
             "and allows NoSQL injection. Use Criteria operators with parameters instead.",
     )
   }

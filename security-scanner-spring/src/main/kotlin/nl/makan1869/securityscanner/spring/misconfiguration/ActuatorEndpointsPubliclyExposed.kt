@@ -15,10 +15,10 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 
 /**
- * Reports permitting every Spring Boot Actuator endpoint without authentication, i.e.
+ * Reports code that permits every Spring Boot Actuator endpoint without authentication. That is
  * `EndpointRequest.toAnyEndpoint()` or the actuator wildcard path combined with `permitAll()`.
- * Endpoints like `env`, `heapdump` or `beans` leak configuration and secrets. Permit only specific
- * endpoints such as health.
+ * Endpoints such as `env`, `heapdump` or `beans` leak configuration and secrets. Permit only
+ * specific endpoints such as health.
  *
  * Noncompliant:
  * ```kotlin
@@ -39,7 +39,7 @@ class ActuatorEndpointsPubliclyExposed(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "Actuator endpoints should not be publicly accessible.",
+        "Do not make Actuator endpoints publicly accessible.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -53,8 +53,8 @@ class ActuatorEndpointsPubliclyExposed(config: Config) :
     if (exposes) {
       report(
           expression,
-          "All Actuator endpoints are permitted without authentication; " +
-              "permit only specific ones (e.g. health) and require a role for the rest.",
+          "The configuration permits all Actuator endpoints without authentication. " +
+              "Permit only specific ones (for example health). Require a role for the rest.",
       )
     }
   }

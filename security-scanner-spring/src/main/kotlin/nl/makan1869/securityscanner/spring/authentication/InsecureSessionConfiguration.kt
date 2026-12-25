@@ -21,11 +21,10 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
  * The rule reports a logout that keeps the HTTP session (`invalidateHttpSession(false)`) or the
  * authentication (`clearAuthentication(false)`). Then the session stays valid after logout. The
  * rule reports `enableSessionUrlRewriting(true)`. This setting puts the session id in URLs. Logs,
- * referrers and browser history can then leak the id. The rule reports `useSecureCookie(false)` on
- * a remember-me configuration. Use the defaults for these settings. See the OWASP Session
- * Management Cheat Sheet.
+ * referrers and browser history can then leak the id.
  *
- * Property assignments of `useSecureCookie` are reported by the `InsecureCookie` rule.
+ * The rule reports `useSecureCookie(false)` on a remember-me configuration. Use the defaults for
+ * these settings. See the OWASP Session Management Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -45,7 +44,7 @@ class InsecureSessionConfiguration(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "Session management settings must not weaken session security.",
+        "Do not use session management settings that weaken session security.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {

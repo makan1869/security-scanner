@@ -23,7 +23,7 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 /**
- * Reports secrets that are written in the source code. The rule examines these items:
+ * Reports secrets that the source code contains. The rule examines these items:
  * - Properties, variables and parameter defaults with a secret name and a string literal value.
  * - Key builders with literal bytes (`Keys.hmacShaKeyFor`, `SecretKeySpec`).
  * - String literals that contain a private key block.
@@ -52,12 +52,14 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * ```
  */
 class HardcodedSecret(config: Config) :
-    SecurityRule(config, OwaspCategory.A04, "Secrets must not be hardcoded in source code.") {
+    SecurityRule(config, OwaspCategory.A04, "Do not hardcode secrets in source code.") {
 
   @Configuration("Declaration names that denote a secret.")
   private val secretNamePattern: Regex by config(DEFAULT_SECRET_NAMES) { Regex(it) }
 
-  @Configuration("Names that look like labels or keys rather than secret values; never reported.")
+  @Configuration(
+      "Names that look like labels or keys and not like secret values. They are never reported.",
+  )
   private val ignoredNamePattern: Regex by config(DEFAULT_IGNORED_NAMES) { Regex(it) }
 
   override fun visitProperty(property: KtProperty) {
@@ -83,7 +85,7 @@ class HardcodedSecret(config: Config) :
     if (kind != null) {
       report(
           expression,
-          "String literal contains $kind. Remove it from the source and load it from a secret store.",
+          "String literal contains $kind. Remove it from the source. Load it from a secret store.",
       )
     }
   }
@@ -99,7 +101,8 @@ class HardcodedSecret(config: Config) :
     if (hardcoded) {
       report(
           expression,
-          "A key is built from literal bytes. Load it from the environment or a secret store.",
+          "The code builds a key from literal bytes. " +
+              "Load it from the environment or a secret store.",
       )
     }
     literalPasswordUse(expression)?.let { use ->

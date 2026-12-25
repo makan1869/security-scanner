@@ -17,10 +17,11 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
 /**
- * Reports disabling Spring Security's default response headers, either all of them (`headers`) or
- * an individual protection: `frameOptions` (clickjacking), `contentTypeOptions` (MIME sniffing),
- * `httpStrictTransportSecurity` (HTTPS downgrade) and `cacheControl` (caching of sensitive
- * responses). Relaxing a header, e.g. `frameOptions { it.sameOrigin() }`, is not reported.
+ * Reports code that turns off the default response headers of Spring Security. The code can turn
+ * off all of them (`headers`). It can also turn off an individual protection: `frameOptions`
+ * (clickjacking), `contentTypeOptions` (MIME sniffing), `httpStrictTransportSecurity` (HTTPS
+ * downgrade) and `cacheControl` (caching of sensitive responses). The rule does not report a
+ * relaxed header, for example `frameOptions { it.sameOrigin() }`.
  *
  * Noncompliant:
  * ```kotlin
@@ -39,7 +40,7 @@ class SecurityHeadersDisabled(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "Spring Security's default response headers should not be disabled.",
+        "Do not turn off the default response headers of Spring Security.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -82,8 +83,8 @@ class SecurityHeadersDisabled(config: Config) :
   }
 
   private fun message(header: String) =
-      "$header disabled; this removes a default browser protection. " +
-          "Keep it enabled, or relax it (e.g. frameOptions { it.sameOrigin() }) instead."
+      "$header disabled. This removes a default browser protection. " +
+          "Keep it on. Alternatively, relax it (for example frameOptions { it.sameOrigin() })."
 
   private companion object {
     const val DISABLE = "disable"

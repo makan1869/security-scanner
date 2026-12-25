@@ -17,8 +17,8 @@ import org.jetbrains.kotlin.psi.KtExpression
  * Reports template engines that receive a template source built from dynamic strings. The rule
  * knows FreeMarker, Velocity, Handlebars, Pebble and Jinjava. It reports a call only when the file
  * imports the library. Input in a template source can run code on the server. Load templates by
- * name, and pass user data in the model. See the OWASP Server Side Template Injection Prevention
- * Cheat Sheet.
+ * name. Pass user data in the model. See the OWASP Server Side Template Injection Prevention Cheat
+ * Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -35,7 +35,7 @@ class TemplateInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "Template sources should not be built from input.",
+        "Do not build template sources from input.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -43,8 +43,8 @@ class TemplateInjection(config: Config) :
     val engine = dynamicTemplateEngine(expression) ?: return
     report(
         expression,
-        "A $engine template source is built from dynamic values. This allows template " +
-            "injection and can run code on the server. Load the template by name and pass " +
+        "The code builds a $engine template source from dynamic values. This allows template " +
+            "injection. It can run code on the server. Load the template by name. Pass " +
             "user data in the model.",
     )
   }

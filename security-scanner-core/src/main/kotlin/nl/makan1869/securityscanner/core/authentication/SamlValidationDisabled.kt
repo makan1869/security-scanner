@@ -18,10 +18,12 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 /**
  * Reports SAML settings that turn off validation. In files that import `com.onelogin.saml2`, the
  * rule reports `setStrict(false)`, `setWantAssertionsSigned(false)` and
- * `setWantMessagesSigned(false)`, and the matching property assignments. In files that import
- * `org.opensaml`, it reports `setSignatureRequired(false)`. Without these checks, an attacker can
- * forge SAML responses and sign in as any user. Read the OWASP SAML Security Cheat Sheet. Keep
- * strict mode on and require signed assertions and messages.
+ * `setWantMessagesSigned(false)`. It also reports the matching property assignments. In files that
+ * import `org.opensaml`, it reports `setSignatureRequired(false)`. Without these checks, an
+ * attacker can forge SAML responses and log in as any user.
+ *
+ * Read the OWASP SAML Security Cheat Sheet. Keep strict mode on. Require signed assertions and
+ * messages.
  *
  * Noncompliant:
  * ```kotlin
@@ -39,7 +41,7 @@ class SamlValidationDisabled(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "SAML signature and strict validation should stay enabled.",
+        "Keep SAML signature and strict validation on.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -80,7 +82,7 @@ class SamlValidationDisabled(config: Config) :
   private fun reportDisabled(element: KtElement, name: String) {
     report(
         element,
-        "$name turns off SAML validation. Keep strict mode on and require signed " +
+        "$name turns off SAML validation. Keep strict mode on. Require signed " +
             "assertions and messages.",
     )
   }

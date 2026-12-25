@@ -40,7 +40,7 @@ class DeprecatedOAuth2Grant(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "OAuth2 password and implicit grants must not be used.",
+        "Do not use the OAuth2 password and implicit grants.",
     ) {
 
   override fun visitDotQualifiedExpression(expression: KtDotQualifiedExpression) {
@@ -64,7 +64,8 @@ class DeprecatedOAuth2Grant(config: Config) :
   }
 
   private fun message(grant: String) =
-      "The OAuth2 $grant grant is deprecated and unsafe. Use the authorization code grant with PKCE."
+      "The OAuth2 $grant grant is deprecated and unsafe. " +
+          "Use the authorization code grant with PKCE."
 
   private companion object {
     const val GRANT_TYPE = "AuthorizationGrantType"

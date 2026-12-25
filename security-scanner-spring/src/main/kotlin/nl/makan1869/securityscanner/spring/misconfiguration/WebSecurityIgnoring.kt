@@ -12,9 +12,9 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
- * Reports `WebSecurity.ignoring()`. Requests matched by it bypass the entire security filter chain:
- * no authentication, no security headers, no CSRF protection and no firewall. Permit such requests
- * in the filter chain with `permitAll()` instead.
+ * Reports `WebSecurity.ignoring()`. Requests that it matches bypass the entire security filter
+ * chain: no authentication, no security headers, no CSRF protection and no firewall. Permit such
+ * requests in the filter chain with `permitAll()` instead.
  *
  * Noncompliant:
  * ```kotlin
@@ -32,7 +32,7 @@ class WebSecurityIgnoring(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "WebSecurity.ignoring() should not be used to skip the security filter chain.",
+        "Do not use WebSecurity.ignoring() to skip the security filter chain.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -45,7 +45,7 @@ class WebSecurityIgnoring(config: Config) :
       report(
           expression,
           "WebSecurity.ignoring() bypasses the whole security filter chain (no security " +
-              "headers, no CSRF protection); use permitAll() in the filter chain instead.",
+              "headers, no CSRF protection). Use permitAll() in the filter chain instead.",
       )
     }
   }

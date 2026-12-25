@@ -46,7 +46,7 @@ class PermitAllOnMutatingHandler(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "State-changing handlers should not be annotated with permitAll().",
+        "Do not annotate state-changing handlers with permitAll().",
     ) {
 
   override fun visitNamedFunction(function: KtNamedFunction) {

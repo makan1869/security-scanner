@@ -5,6 +5,8 @@ security-scanner-quarkus:
     active: true
   PathTraversal:
     active: true
+  ServerSideRequestForgery:
+    active: true
   UnsecuredMutatingEndpoint:
     active: true
   # A02 Security Misconfiguration
@@ -25,6 +27,8 @@ security-scanner-quarkus:
     active: true
     engineNames: '(?i).*engine'
   ReflectedXss:
+    active: true
+  RegexInjection:
     active: true
   SqlInjection:
     active: true

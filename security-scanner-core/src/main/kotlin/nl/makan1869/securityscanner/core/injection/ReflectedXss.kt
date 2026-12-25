@@ -27,10 +27,12 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 /**
  * Reports request data that a servlet writes into an HTML response without encoding. The rule
  * examines functions with an `HttpServletRequest` parameter. It reports a value from
- * `getParameter`, `getHeader`, `getQueryString` or `getPathInfo` that is part of a string with an
- * HTML tag and goes to the response writer. An attacker can inject a script into the page. Encode
- * the value for HTML, for example with `Encode.forHtml`. See the OWASP Cross Site Scripting
- * Prevention Cheat Sheet. Spring and Quarkus handlers are covered by their own rule sets.
+ * `getParameter`, `getHeader`, `getQueryString` or `getPathInfo`. The value must be part of a
+ * string with an HTML tag. The string must go to the response writer. An attacker can inject a
+ * script into the page.
+ *
+ * Encode the value for HTML, for example with `Encode.forHtml`. See the OWASP Cross Site Scripting
+ * Prevention Cheat Sheet. The Spring and Quarkus rule sets cover Spring and Quarkus handlers.
  *
  * Noncompliant:
  * ```kotlin
@@ -46,7 +48,7 @@ class ReflectedXss(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "Request data should be encoded before it goes into an HTML response.",
+        "Encode request data before you put it into an HTML response.",
     ) {
 
   @Configuration("simple names of functions that encode a value for HTML")
@@ -83,7 +85,7 @@ class ReflectedXss(config: Config) :
     ) {
       report(
           expression,
-          "Request data is written into an HTML response without encoding. This allows " +
+          "The code writes request data into an HTML response without encoding. This allows " +
               "cross-site scripting. Encode the value for HTML, for example with Encode.forHtml.",
       )
     }

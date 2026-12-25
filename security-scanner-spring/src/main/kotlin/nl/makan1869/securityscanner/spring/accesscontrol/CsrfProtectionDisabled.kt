@@ -20,15 +20,16 @@ private val MATCHER_CALLS = setOf("AntPathRequestMatcher", "antMatcher", "matche
 private val SAFE_METHODS = setOf("GET", "HEAD", "OPTIONS", "TRACE")
 
 /**
- * Reports disabling Spring Security's CSRF protection. Browser-facing applications that use cookies
- * or sessions for authentication need CSRF tokens. Disable the protection only for stateless APIs
- * that never use ambient credentials. In that case, suppress this finding and explain why. See the
- * OWASP Cross-Site Request Forgery Prevention Cheat Sheet.
+ * Reports code that turns off the CSRF protection of Spring Security. Browser-facing applications
+ * that use cookies or sessions for authentication need CSRF tokens. Turn off the protection only
+ * for stateless APIs that never use ambient credentials. In that case, suppress this finding.
+ * Explain why. See the OWASP Cross-Site Request Forgery Prevention Cheat Sheet.
  *
  * The rule also reports an `ignoringRequestMatchers` or `ignoringAntMatchers` call that ignores
- * every path, because it disables the protection for the whole application. Examples are the
+ * every path, because it turns off the protection for the whole application. Examples are the
  * pattern for all paths, an `AntPathRequestMatcher` with that pattern, and
- * `AnyRequestMatcher.INSTANCE`. Specific paths, for example one webhook path, are fine.
+ * `AnyRequestMatcher.INSTANCE`. The rule does not report specific paths, for example one webhook
+ * path.
  *
  * Noncompliant:
  * ```kotlin
@@ -46,7 +47,7 @@ private val SAFE_METHODS = setOf("GET", "HEAD", "OPTIONS", "TRACE")
  * ```
  */
 class CsrfProtectionDisabled(config: Config) :
-    SecurityRule(config, OwaspCategory.A01, "CSRF protection should not be disabled.") {
+    SecurityRule(config, OwaspCategory.A01, "Do not turn off CSRF protection.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
@@ -63,7 +64,8 @@ class CsrfProtectionDisabled(config: Config) :
     } else if (expression.calleeName in IGNORING_CALLS && expression.ignoresEveryRequest()) {
       report(
           expression,
-          "CSRF protection is ignored for every request. Ignore only specific paths, for " +
+          "The configuration ignores CSRF protection for every request. " +
+              "Ignore only specific paths, for " +
               "example /webhooks/**.",
       )
     }

@@ -37,15 +37,15 @@ private val ALLOW_FROM_STRATEGIES =
  * - A Content-Security-Policy whose `script-src` (or `default-src`, when there is no `script-src`)
  *   contains `'unsafe-inline'`, `'unsafe-eval'`, `*`, `data:` or `http:`, or an `object-src *`. The
  *   rule ignores `'unsafe-inline'` when the same directive has a nonce, a hash or
- *   `'strict-dynamic'`, because browsers then ignore `'unsafe-inline'`. `'unsafe-inline'` in
- *   `style-src` is not reported.
+ *   `'strict-dynamic'`, because browsers then ignore `'unsafe-inline'`. The rule does not report
+ *   `'unsafe-inline'` in `style-src`.
  * - An HSTS `maxAgeInSeconds` below the option `minimumHstsMaxAgeSeconds`, and
  *   `includeSubDomains(false)`.
  * - `referrerPolicy(ReferrerPolicy.UNSAFE_URL)`.
  * - `frameOptions` with `allowFrom(..)` or `XFrameOptionsMode.ALLOW_FROM`. Browsers do not support
  *   it, so the page has no clickjacking protection.
  *
- * The rule does not report values that are not literals. To disable a header, see
+ * The rule does not report values that are not literals. To turn off a header, see
  * `SecurityHeadersDisabled`.
  *
  * Noncompliant:
@@ -67,7 +67,7 @@ class WeakSecurityHeaderValue(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "Security headers should not use weak literal values.",
+        "Do not use weak literal values in security headers.",
     ) {
 
   @Configuration("Minimum accepted literal HSTS max-age in seconds.")
@@ -156,7 +156,7 @@ class WeakSecurityHeaderValue(config: Config) :
   private fun reportAllowFrom(element: KtExpression) =
       report(
           element,
-          "X-Frame-Options ALLOW-FROM is not supported by browsers, so the page has no " +
+          "Browsers do not support X-Frame-Options ALLOW-FROM, so the page has no " +
               "clickjacking protection. Use frameOptions { it.sameOrigin() } or a CSP " +
               "frame-ancestors directive.",
       )

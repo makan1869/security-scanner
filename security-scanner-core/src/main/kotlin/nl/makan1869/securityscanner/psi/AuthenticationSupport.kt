@@ -7,8 +7,8 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 
 /**
- * Simple names of everything before this call in its call chain, e.g. `[builder, User]` for the
- * `password` call in `User.builder().password("x")`.
+ * Simple names of everything before this call in its call chain. An example is `[builder, User]`
+ * for the `password` call in `User.builder().password("x")`.
  */
 @InternalSecurityScannerApi
 val KtCallExpression.chainNames: List<String>

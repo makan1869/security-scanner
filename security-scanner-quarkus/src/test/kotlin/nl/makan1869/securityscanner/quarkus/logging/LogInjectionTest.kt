@@ -84,4 +84,44 @@ class LogInjectionTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `reports user input interpolated in GraphQL and WebSocket handlers`() {
+    val code =
+        """
+        import org.eclipse.microprofile.graphql.Mutation
+        class A {
+            @Mutation
+            fun save(name: String): String {
+                log.info("Saving ${'$'}{name}")
+                return name
+            }
+            @OnTextMessage
+            fun message(connection: WebSocketConnection, text: String) {
+                log.info("Got " + text)
+            }
+            @OnMessage
+            fun legacy(session: Session, text: String) {
+                log.info("Got ${'$'}{text}")
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
+
+  @Test
+  fun `does not report the connection parameter of a WebSocket handler`() {
+    val code =
+        """
+        class A {
+            @OnTextMessage
+            fun message(connection: WebSocketConnection, text: String) {
+                log.info("Connection ${'$'}{connection}")
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

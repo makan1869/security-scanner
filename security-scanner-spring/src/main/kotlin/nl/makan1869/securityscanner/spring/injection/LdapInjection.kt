@@ -25,13 +25,14 @@ import org.jetbrains.kotlin.psi.KtExpression
  *
  * The rule also examines distinguished names (DNs) such as `"uid=$user,ou=people"`. It reports a
  * dynamic DN in `LdapUtils.newLdapName(...)` and `LdapNameBuilder.newInstance(...)`. It reports a
- * dynamic DN in `lookup`, `bind`, `rebind` and `unbind` when the receiver is named like an
- * `ldapTemplate`, or when the file imports `org.springframework.ldap` and does not import
- * `javax.naming`. A value is safe when `LdapEncoder.nameEncode(...)`, `encodeForDN(...)` or
- * `Rdn.escapeValue(...)` wraps it. `LdapNameBuilder.add(key, value)` is safe.
+ * dynamic DN in `lookup`, `bind`, `rebind` and `unbind` in two cases. In the first case, the
+ * receiver has a name like `ldapTemplate`. In the second case, the file imports
+ * `org.springframework.ldap` and does not import `javax.naming`. A value is safe when
+ * `LdapEncoder.nameEncode(...)`, `encodeForDN(...)` or `Rdn.escapeValue(...)` wraps it.
+ * `LdapNameBuilder.add(key, value)` is safe.
  *
- * Use query builders and encoders, as the OWASP LDAP Injection Prevention cheat sheet says. The
- * core rule set covers the shared `search` method and the JNDI names.
+ * Use query builders and encoders. See the OWASP LDAP Injection Prevention cheat sheet. The core
+ * rule set covers the shared `search` method and the JNDI names.
  *
  * Noncompliant:
  * ```kotlin
@@ -49,7 +50,7 @@ import org.jetbrains.kotlin.psi.KtExpression
  * ```
  */
 class LdapInjection(config: Config) :
-    SecurityRule(config, OwaspCategory.A05, "LDAP filters should not be built from input.") {
+    SecurityRule(config, OwaspCategory.A05, "Do not build LDAP filters from input.") {
 
   @Configuration("simple names of Spring LDAP methods that take an LDAP filter string")
   private val sinkMethods: List<String> by config(DEFAULT_SINK_METHODS)
@@ -75,8 +76,9 @@ class LdapInjection(config: Config) :
     } else if (isDnSink(expression, name) && expression.argument(0)?.isUnsafeDn() == true) {
       report(
           expression,
-          "'$name' receives an LDAP name built from dynamic values; this allows LDAP injection. " +
-              "Use LdapNameBuilder.add(key, value) or wrap each value in LdapEncoder.nameEncode().",
+          "'$name' receives an LDAP name built from dynamic values. This allows LDAP injection. " +
+              "Use LdapNameBuilder.add(key, value). " +
+              "Alternatively, wrap each value in LdapEncoder.nameEncode().",
       )
     }
   }
@@ -108,8 +110,9 @@ class LdapInjection(config: Config) :
     if (unsafe) {
       report(
           expression,
-          "'$name' receives an LDAP filter built from dynamic values; this allows LDAP " +
-              "injection. Use LdapQueryBuilder.query().where(..).is(..). Or wrap the value in " +
+          "'$name' receives an LDAP filter built from dynamic values. This allows LDAP " +
+              "injection. Use LdapQueryBuilder.query().where(..).is(..). " +
+              "Alternatively, wrap the value in " +
               "LdapEncoder.filterEncode().",
       )
     }

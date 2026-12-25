@@ -29,13 +29,15 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
  * Reports log statements that write credentials or other secrets, such as passwords, tokens, API
- * keys or the `Authorization` header. Log files are widely readable and long lived; secrets in them
- * are leaked to everyone with access to the logs. Only referenced values are reported, not words in
- * string literals. The rule also reports whole request data: the parameter map, the reader, the
- * input stream, the header names and the headers of a request, and the request object itself. The
- * variable must be declared in the same function as `HttpServletRequest`, `ServletRequest`,
- * `ServerHttpRequest` or `HttpHeaders`. One header such as `User-Agent`, the URI and the method are
- * not reported.
+ * keys or the `Authorization` header. Log files are widely readable and long lived. Secrets in them
+ * leak to everyone with access to the logs. The rule reports only referenced values, not words in
+ * string literals.
+ *
+ * The rule also reports whole request data. Whole request data is the parameter map, the reader,
+ * the input stream, the header names, the headers and the request object itself. The same function
+ * must declare the variable with the type `HttpServletRequest`, `ServletRequest`,
+ * `ServerHttpRequest` or `HttpHeaders`. The rule does not report one header such as `User-Agent`,
+ * the URI or the method.
  *
  * Noncompliant:
  * ```kotlin
@@ -53,7 +55,7 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * ```
  */
 class SensitiveDataLogged(config: Config) :
-    SecurityRule(config, OwaspCategory.A09, "Sensitive data should not be written to logs.") {
+    SecurityRule(config, OwaspCategory.A09, "Do not write sensitive data to logs.") {
 
   @Configuration("regular expression matching the names of logger variables")
   private val loggerNames: Regex by config(DEFAULT_LOGGER_NAMES) { Regex(it) }
@@ -76,7 +78,8 @@ class SensitiveDataLogged(config: Config) :
         } ?: return
     report(
         expression,
-        "'$leaked' is written to the log; omit it, or log a masked value or only its presence.",
+        "The code writes '$leaked' to the log. Omit it. " +
+            "Alternatively, log a masked value or only its presence.",
     )
   }
 
@@ -101,7 +104,7 @@ class SensitiveDataLogged(config: Config) :
         calleeName in HEADER_GETTERS && name != null && sensitiveNames.matches(name)
   }
 
-  // `true` if only metadata of the value is used, or the value is masked or just null-checked.
+  // `true` if the code uses only metadata of the value, masks the value or only checks it for null.
   private fun KtNameReferenceExpression.isHarmless(root: KtExpression): Boolean =
       isConsumedBySelector() || isMasked(root) || isNullCheckOrCondition()
 

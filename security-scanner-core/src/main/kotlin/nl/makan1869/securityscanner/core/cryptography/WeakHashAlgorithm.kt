@@ -11,9 +11,10 @@ import nl.makan1869.securityscanner.psi.staticReceiverName
 import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
- * Reports broken or weak hash algorithms: MD2, MD5 and SHA-1, via `MessageDigest.getInstance`,
- * commons-codec's `DigestUtils`, Guava's `Hashing` and `Mac.getInstance("HmacMD5")`. Use SHA-256 or
- * stronger for integrity, and BCrypt/Argon2 for passwords.
+ * Reports broken or weak hash algorithms: MD2, MD5 and SHA-1. The rule examines
+ * `MessageDigest.getInstance`, `DigestUtils` of commons-codec, `Hashing` of Guava and
+ * `Mac.getInstance("HmacMD5")`. Use SHA-256 or stronger for integrity. Use BCrypt or Argon2 for
+ * passwords.
  *
  * Noncompliant:
  * ```kotlin
@@ -32,7 +33,7 @@ class WeakHashAlgorithm(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Weak hash algorithms (MD2, MD5, SHA-1) must not be used.",
+        "Do not use weak hash algorithms (MD2, MD5, SHA-1).",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -40,8 +41,8 @@ class WeakHashAlgorithm(config: Config) :
     val algorithm = weakAlgorithm(expression) ?: return
     report(
         expression,
-        "$algorithm is a broken or weak hash; use SHA-256 or stronger " +
-            "(and BCrypt/Argon2 for passwords).",
+        "$algorithm is a broken or weak hash. Use SHA-256 or stronger. " +
+            "Use BCrypt or Argon2 for passwords.",
     )
   }
 
@@ -79,7 +80,7 @@ class WeakHashAlgorithm(config: Config) :
         )
 
     /**
-     * Names (commons-codec) unlikely to clash with unrelated functions when called without a
+     * Names from commons-codec that do not clash with unrelated functions when the call has no
      * receiver.
      */
     val DISTINCTIVE_DIGEST_UTILS = setOf("md5Hex", "sha1Hex")

@@ -25,9 +25,10 @@ private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader
  * validate the target against an allow-list. See the OWASP Unvalidated Redirects and Forwards Cheat
  * Sheet.
  *
- * The rule reports the `redirect:` and `forward:` view prefixes (also in `ModelAndView`),
- * `RedirectView`, `sendRedirect`, the `Location` header, and `getRequestDispatcher(..)` when the
- * code calls `forward` or `include` on the result.
+ * The rule reports these items:
+ * - The `redirect:` and `forward:` view prefixes (also in `ModelAndView`).
+ * - `RedirectView`, `sendRedirect` and the `Location` header.
+ * - `getRequestDispatcher(..)`, when the code calls `forward` or `include` on the result.
  *
  * Noncompliant:
  * ```kotlin
@@ -52,7 +53,7 @@ private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader
  * ```
  */
 class OpenRedirect(config: Config) :
-    SecurityRule(config, OwaspCategory.A01, "Redirect targets should not come from user input.") {
+    SecurityRule(config, OwaspCategory.A01, "Do not take redirect targets from user input.") {
 
   override fun visitStringTemplateExpression(expression: KtStringTemplateExpression) {
     super.visitStringTemplateExpression(expression)

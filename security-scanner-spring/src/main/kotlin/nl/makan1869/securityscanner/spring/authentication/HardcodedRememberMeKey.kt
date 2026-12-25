@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
 /**
- * Reports a remember-me key that is a string literal. The key signs the remember-me cookie; anyone
+ * Reports a remember-me key that is a string literal. The key signs the remember-me cookie. Anyone
  * who knows it can forge cookies for any user. Load the key from externalized configuration or a
  * secret store.
  *
@@ -34,7 +34,7 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
  * ```
  */
 class HardcodedRememberMeKey(config: Config) :
-    SecurityRule(config, OwaspCategory.A07, "Remember-me keys should not be hard-coded.") {
+    SecurityRule(config, OwaspCategory.A07, "Do not hardcode remember-me keys.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
@@ -65,7 +65,8 @@ class HardcodedRememberMeKey(config: Config) :
   private fun reportHardcoded(element: KtElement) {
     report(
         element,
-        "Remember-me key is hard-coded; load it from externalized configuration or a secret store.",
+        "The remember-me key is hardcoded. " +
+            "Load it from externalized configuration or a secret store.",
     )
   }
 

@@ -17,8 +17,8 @@ import org.jetbrains.kotlin.psi.KtExpression
 /**
  * Reports code that a script engine evaluates from a dynamic string. The rule knows JSR-223 script
  * engines, GraalVM, Groovy, Rhino, Jakarta and Java EL, MVEL and OGNL. Input in an evaluated string
- * can run any code in the application. Do not build code from input. Use a constant script, and
- * pass the values as bindings or variables. See the OWASP Injection Prevention Cheat Sheet.
+ * can run any code in the application. Do not build code from input. Use a constant script. Pass
+ * the values as bindings or variables. See the OWASP Injection Prevention Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -35,7 +35,7 @@ class DynamicCodeEvaluation(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "Code that an engine evaluates should not be built from input.",
+        "Do not build code for an evaluation engine from input.",
     ) {
 
   private val engines =
@@ -63,7 +63,7 @@ class DynamicCodeEvaluation(config: Config) :
     report(
         expression,
         "$engine evaluates a string built from dynamic values. This allows code injection. " +
-            "Use a constant script and pass the values as variables.",
+            "Use a constant script. Pass the values as variables.",
     )
   }
 

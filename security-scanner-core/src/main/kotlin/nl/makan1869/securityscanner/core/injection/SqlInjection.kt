@@ -15,17 +15,20 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 /**
  * Reports SQL, JPQL and HQL strings that the code builds dynamically. Examples are string
  * templates, concatenation with non-constants and `String.format`. The rule examines queries that
- * go to JDBC, JPA, Hibernate or jOOQ. It also examines a local `val` that holds such a string and
- * that the same function passes on. Templates that only use `const val`s are safe.
+ * the code sends to JDBC, JPA, Hibernate or jOOQ. It also examines a local `val` that holds such a
+ * string when the same function passes the `val` to a query method. Templates that only use `const
+ * val`s are safe.
  *
- * The rule also examines the plain-SQL escape hatches of other libraries. These are jOOQ `DSL.sql`,
- * `field`, `condition`, `table` and `query`, Hibernate `Restrictions.sqlRestriction`,
- * `Projections.sqlProjection`, Querydsl `Expressions.stringTemplate` and the other template
- * methods, JetBrains Exposed `exec`, and Cassandra `SimpleStatement` and session `prepare`. The
- * rule reports them only when the file imports the library or the receiver has the exact name. A
- * template with `{0}` placeholders and constant text is safe. Use bind parameters, as the OWASP SQL
- * Injection Prevention and Query Parameterization cheat sheets say. The Spring rule set covers the
- * Spring specific APIs.
+ * The rule also examines the plain-SQL methods of other libraries. These are jOOQ `DSL.sql`,
+ * `field`, `condition`, `table` and `query`, and Hibernate `Restrictions.sqlRestriction` and
+ * `Projections.sqlProjection`. They also include Querydsl `Expressions.stringTemplate` and the
+ * other template methods. The last ones are JetBrains Exposed `exec`, and Cassandra
+ * `SimpleStatement` and session `prepare`. The rule reports them only when the file imports the
+ * library or the receiver has the exact name.
+ *
+ * A template with `{0}` placeholders and constant text is safe. Use bind parameters. See the OWASP
+ * SQL Injection Prevention and Query Parameterization cheat sheets. The Spring rule set covers the
+ * Spring-specific APIs.
  *
  * Noncompliant:
  * ```kotlin
@@ -49,7 +52,7 @@ class SqlInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "SQL queries should not be built from dynamic strings.",
+        "Do not build SQL queries from dynamic strings.",
     ) {
 
   @Configuration("simple names of methods that take a SQL, JPQL or HQL string as first argument")
@@ -61,13 +64,13 @@ class SqlInjection(config: Config) :
     if (name != null) {
       report(
           expression,
-          "'$name' receives a SQL string built from dynamic values; this allows SQL injection. " +
+          "'$name' receives a SQL string built from dynamic values. This allows SQL injection. " +
               "Use bind parameters (? / :name). Pass the values separately.",
       )
     }
   }
 
-  // The name of a plain-SQL escape hatch call that gets a dynamic SQL string, or null.
+  // The name of a plain-SQL call that gets a dynamic SQL string, or null.
   private fun KtCallExpression.escapeHatchName(): String? {
     val name = calleeName
     return if (name != null && isEscapeHatch(name) && hasDynamicSqlArgument()) name else null

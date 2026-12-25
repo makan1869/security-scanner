@@ -14,13 +14,13 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
- * Reports queries that are built dynamically (string templates, concatenation with non-constants or
- * `String.format`) and passed to Hibernate with Panache (`find`, `list`, `stream`, `delete`,
- * `update`, `count`) or to the Vert.x reactive SQL client (`query`, `preparedQuery`). Panache calls
- * are recognised on an entity companion (`Person.find(..)`), on a repository (`personRepository`)
- * or without receiver inside a class that extends a `Panache*` type. Vert.x calls are recognised on
- * a receiver whose name matches `clientNames`. JPA, Hibernate and JDBC calls are covered by the
- * core rule set.
+ * Reports queries that the code builds dynamically (string templates, concatenation with
+ * non-constants or `String.format`). The code passes these queries to Hibernate with Panache
+ * (`find`, `list`, `stream`, `delete`, `update`, `count`) or to the Vert.x reactive SQL client
+ * (`query`, `preparedQuery`). The rule recognizes Panache calls on an entity companion
+ * (`Person.find(..)`), on a repository (`personRepository`) or without receiver inside a class that
+ * extends a `Panache*` type. It recognizes Vert.x calls on a receiver whose name matches
+ * `clientNames`. The core rule set covers JPA, Hibernate and JDBC calls.
  *
  * Noncompliant:
  * ```kotlin
@@ -40,7 +40,7 @@ class SqlInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "SQL queries should not be built from dynamic strings.",
+        "Do not build SQL queries from dynamic strings.",
     ) {
 
   @Configuration("simple names of Panache methods that take a query string as first argument")
@@ -65,8 +65,8 @@ class SqlInjection(config: Config) :
     if (name != null) {
       report(
           expression,
-          "'$name' receives a query string built from dynamic values; this allows SQL " +
-              "injection. Use bind parameters (?1 / :name) and pass the values separately.",
+          "'$name' receives a query string built from dynamic values. This allows SQL " +
+              "injection. Use bind parameters (?1 / :name). Pass the values separately.",
       )
     }
   }

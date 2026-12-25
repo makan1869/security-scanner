@@ -58,8 +58,8 @@ class ModuleDependencyTest {
     assertThat(findings).hasSize(2)
     assertThat(findings.first().message)
         .isEqualTo(
-            "Module 'security-scanner-spring' depends on 'security-scanner-quarkus'; " +
-                "only security-scanner-core is allowed.",
+            "Module 'security-scanner-spring' depends on 'security-scanner-quarkus'. " +
+                "Depend only on security-scanner-core.",
         )
   }
 
@@ -73,7 +73,7 @@ class ModuleDependencyTest {
             """
                 .trimIndent(),
         )
-    assertThat(findings.single().message).endsWith("it must not depend on other modules.")
+    assertThat(findings.single().message).endsWith("Do not depend on other modules.")
   }
 
   @Test
@@ -110,8 +110,8 @@ class ModuleDependencyTest {
         )
     assertThat(findings.single().message)
         .isEqualTo(
-            "Module 'security-scanner-quarkus' imports from 'security-scanner-spring'; " +
-                "only security-scanner-core is allowed.",
+            "Module 'security-scanner-quarkus' imports from 'security-scanner-spring'. " +
+                "Depend only on security-scanner-core.",
         )
   }
 

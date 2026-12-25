@@ -4,6 +4,7 @@ import com.intellij.psi.PsiElement
 import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
+import nl.makan1869.securityscanner.quarkus.isMessagingHandler
 import nl.makan1869.securityscanner.quarkus.isRequestHandler
 import nl.makan1869.securityscanner.quarkus.typeName
 import nl.makan1869.securityscanner.quarkus.userInputParameterNames
@@ -29,8 +30,8 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
   private val names = parameters.toMutableSet()
 
   /**
-   * Registers local `val`s whose initializer is user input, in source order. Initializers matching
-   * [skip] are not propagated, because they are reported on their own.
+   * Registers local `val`s whose initializer is user input, in source order. The function does not
+   * propagate initializers that match [skip], because the rules report them on their own.
    */
   fun propagateThrough(function: KtNamedFunction, skip: (KtExpression) -> Boolean) {
     function.collectDescendantsOfType<KtProperty>().forEach { property ->
@@ -44,8 +45,8 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
       !skip(initializer) && isTainted(initializer)
 
   /**
-   * `true` if [element] references user input, ignoring parts that are reduced to a plain file name
-   * (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`, `File(x).name`).
+   * `true` if [element] references user input, ignoring parts that the code reduces to a plain file
+   * name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`, `File(x).name`).
    */
   fun isTainted(element: PsiElement): Boolean =
       when {
@@ -75,13 +76,17 @@ internal class UserInput(parameters: Set<String>, private val uploads: Set<Strin
 }
 
 /**
- * The user input available at this element, or `null` when the element is not inside a Quarkus
- * request handler (a JAX-RS resource method or Reactive Routes handler). [skip] selects local
- * initializers that must not be treated as derived user input.
+ * The user input at this element, or `null` outside a Quarkus request handler (a JAX-RS resource
+ * method or Reactive Routes handler). [skip] selects local initializers that the rule must not
+ * treat as derived user input. With [includeMessaging], GraphQL operations and WebSocket message
+ * handlers count as handlers too. Rules about the HTTP response keep this flag off.
  */
-internal fun PsiElement.handlerUserInput(skip: (KtExpression) -> Boolean = { false }): UserInput? {
+internal fun PsiElement.handlerUserInput(
+    includeMessaging: Boolean = false,
+    skip: (KtExpression) -> Boolean = { false },
+): UserInput? {
   var function = getParentOfType<KtNamedFunction>(strict = false)
-  while (function != null && !function.isRequestHandler()) {
+  while (function != null && !function.isHandler(includeMessaging)) {
     function = function.getParentOfType<KtNamedFunction>(strict = true)
   }
   function ?: return null
@@ -113,3 +118,6 @@ private fun KtExpression.receiverText(): String? =
     ((this as? KtDotQualifiedExpression)?.receiverExpression
             ?: (this as? KtSafeQualifiedExpression)?.receiverExpression)
         ?.text
+
+private fun KtNamedFunction.isHandler(includeMessaging: Boolean): Boolean =
+    isRequestHandler() || includeMessaging && isMessagingHandler()

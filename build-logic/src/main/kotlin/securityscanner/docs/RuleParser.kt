@@ -1,6 +1,6 @@
 package securityscanner.docs
 
-/** One option of a rule, as declared with `@Configuration` and/or listed in `config.yml`. */
+/** One option of a rule: declared with `@Configuration`, listed in `config.yml`, or both. */
 data class RuleOption(val name: String, val default: String?, val description: String?)
 
 /** A rule as found in the sources and the module's `config.yml`. */
@@ -22,7 +22,7 @@ data class Category(val key: String, val code: String, val title: String, val ur
 /** A config.yml entry: option name to its rendered default, in file order. */
 class ConfigEntry(val values: Map<String, String>)
 
-/** Plain string/regex parsing of the rule sources; deliberately tolerant and dependency free. */
+/** Plain string/regex parsing of the rule sources. It is tolerant and has no dependencies. */
 object RuleParser {
   private val CLASS_RE = Regex("""(?m)^[ \t]*(?:\w+[ \t]+)*class\s+(\w+)\s*\(\s*config\s*:\s*Config\s*\)\s*:\s*SecurityRule\(""")
   private val STRING_RE = Regex(""""((?:[^"\\]|\\.)*)"""")
@@ -44,7 +44,7 @@ object RuleParser {
   /** Names of the rule classes in a file, without full parsing. */
   fun ruleNames(source: String): List<String> = CLASS_RE.findAll(source).map { it.groupValues[1] }.toList()
 
-  /** Returns the index just after the parenthesis matching the one at [open], honouring strings. */
+  /** Returns the index just after the parenthesis that matches the one at [open]. It skips strings. */
   private fun matchingParen(text: String, open: Int): Int {
     var depth = 0
     var i = open
@@ -177,7 +177,7 @@ object RuleParser {
 
   private val LIST_RE = Regex("""^\s*(?:[-*]|\d+[.)])\s+""")
 
-  /** Joins wrapped lines into paragraphs; lists and fenced code blocks are kept line by line. */
+  /** Joins wrapped lines into paragraphs. It keeps lists and fenced code blocks line by line. */
   fun reflow(lines: List<String>): List<String> {
     val out = mutableListOf<String>()
     val para = StringBuilder()

@@ -23,8 +23,10 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * `org.apache.commons.exec`, it also examines `CommandLine.parse(...)`. When the file imports
  * `org.zeroturnaround.exec`, it also examines `ProcessExecutor().command(...)` and
  * `commandSplit(...)`. A shell (`sh -c`, `cmd /c`) with a non-constant argument gets a stronger
- * message. Commands that only use constant strings are safe. `CommandLine("x").addArgument(...)` is
- * safe. Do not pass input to a shell, as the OWASP OS Command Injection Defense cheat sheet says.
+ * message.
+ *
+ * Commands that only use constant strings are safe. `CommandLine("x").addArgument(...)` is safe. Do
+ * not pass input to a shell. See the OWASP OS Command Injection Defense cheat sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -41,7 +43,7 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * ```
  */
 class CommandInjection(config: Config) :
-    SecurityRule(config, OwaspCategory.A05, "OS commands should not be built from input.") {
+    SecurityRule(config, OwaspCategory.A05, "Do not build OS commands from input.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
@@ -51,10 +53,10 @@ class CommandInjection(config: Config) :
     if (arguments.all { it.isConstantLike(constants) }) return
     val message =
         if (arguments.any { it.isShellToken() }) {
-          "A shell is invoked with a non-constant argument; this allows command injection. " +
+          "The code invokes a shell with a non-constant argument. This allows command injection. " +
               "Do not use a shell. Pass a fixed program with validated arguments."
         } else {
-          "OS command contains a non-constant argument; this allows command injection. " +
+          "OS command contains a non-constant argument. This allows command injection. " +
               "Validate the value against an allow-list. Pass arguments as separate elements."
         }
     report(expression, message)

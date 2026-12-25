@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 /**
  * Reports `@RequestBody` and `@ModelAttribute` handler parameters whose type is a persistent entity
  * (mass assignment). Binding request data straight into an entity lets clients set fields such as
- * `id`, `role` or `owner`. Bind to a DTO and copy the allowed fields instead.
+ * `id`, `role` or `owner`. Bind the request to a DTO. Copy the allowed fields instead.
  *
  * Noncompliant:
  * ```kotlin
@@ -36,7 +36,7 @@ class MassAssignment(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A08,
-        "Request data should not be bound directly to persistent entities.",
+        "Do not bind request data directly to persistent entities.",
     ) {
 
   @Configuration("Regular expression matching simple type names that are persistent entities.")
@@ -57,7 +57,7 @@ class MassAssignment(config: Config) :
           report(
               parameter,
               "Parameter '${parameter.name}' binds request data directly to entity " +
-                  "'${simpleTypeName(parameter)}'; use a DTO to prevent mass assignment.",
+                  "'${simpleTypeName(parameter)}'. Use a DTO to prevent mass assignment.",
           )
         }
   }

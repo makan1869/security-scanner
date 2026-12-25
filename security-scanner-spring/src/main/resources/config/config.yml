@@ -15,6 +15,8 @@ security-scanner-spring:
     active: true
   PermitAllOnMutatingHandler:
     active: true
+  ServerSideRequestForgery:
+    active: true
   ShellCommandWithoutAvailability:
     active: true
     commandNames: '(?i:delete|remove|drop|purge|truncate|create|add|update|set|reset|grant|revoke|disable|enable|shutdown|stop|restart|exec|run|deploy|import|migrate)([A-Z_ -].*)?'
@@ -88,6 +90,8 @@ security-scanner-spring:
     active: true
     evalReceiverPattern: '(?i).*(connection|scripting|redis|jedis|commands).*'
   ReflectedXss:
+    active: true
+  RegexInjection:
     active: true
   SpelInjection:
     active: true

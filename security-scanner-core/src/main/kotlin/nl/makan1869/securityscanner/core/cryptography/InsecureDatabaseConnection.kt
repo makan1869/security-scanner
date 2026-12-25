@@ -17,12 +17,13 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 /**
  * Reports JDBC and MongoDB connection URLs that turn off TLS or certificate checks. Examples are
  * `sslmode=disable`, `useSSL=false`, `encrypt=false` and `trustServerCertificate=true`. Without
- * TLS, an attacker on the network can read or change the data. The rule examines string literals
- * that start with `jdbc:`, `mongodb:` or `mongodb+srv:`. It skips `localhost`, `127.0.0.1`, H2,
- * HSQLDB and Derby URLs. It also reports a string literal as the password in
- * `DriverManager.getConnection(url, user, "...")`. The rule never prints the URL or the password.
- * Use TLS with certificate checks. Read the password from the environment or a secret store. See
- * the OWASP Database Security Cheat Sheet and Transport Layer Security Cheat Sheet.
+ * TLS, an attacker on the network can read or change the data.
+ *
+ * The rule examines string literals that start with `jdbc:`, `mongodb:` or `mongodb+srv:`. It skips
+ * `localhost`, `127.0.0.1`, H2, HSQLDB and Derby URLs. It also reports a string literal as the
+ * password in `DriverManager.getConnection(url, user, "...")`. The rule never prints the URL or the
+ * password. Use TLS with certificate checks. Read the password from the environment or a secret
+ * store. See the OWASP Database Security Cheat Sheet and Transport Layer Security Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -40,7 +41,7 @@ class InsecureDatabaseConnection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Database connections must use TLS and must not contain hardcoded passwords.",
+        "Use TLS for database connections. Do not hardcode passwords in them.",
     ) {
 
   override fun visitStringTemplateExpression(expression: KtStringTemplateExpression) {
@@ -76,7 +77,7 @@ class InsecureDatabaseConnection(config: Config) :
     val setting = INSECURE_SETTING.find(lower)?.groupValues?.get(1) ?: return
     report(
         element,
-        "The connection URL sets '$setting'. Use TLS and verify the server certificate.",
+        "The connection URL sets '$setting'. Use TLS. Verify the server certificate.",
     )
   }
 

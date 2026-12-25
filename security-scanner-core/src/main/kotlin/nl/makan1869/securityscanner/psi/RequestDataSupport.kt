@@ -56,7 +56,7 @@ fun KtExpression.leakedRequestData(): String? {
           ?.getReferencedName()
 }
 
-// `true` if the reference is logged itself, and not used as the receiver of a selector.
+// `true` if the code logs the reference itself and does not use it as the receiver of a selector.
 private fun KtNameReferenceExpression.isLoggedDirectly(root: KtExpression): Boolean {
   val parent = parent
   return when {

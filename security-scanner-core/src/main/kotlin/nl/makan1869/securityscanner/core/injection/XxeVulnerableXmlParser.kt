@@ -28,14 +28,15 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
  * Reports XML parser factories that have no XXE hardening in the same function. For a `@Bean`
- * method, the same class is examined. A setting hardens the factory only when its value is correct.
+ * method, the rule examines the same class. A setting hardens the factory only when its value is
+ * correct. The rule accepts a value that is not a literal.
+ *
  * Set `disallow-doctype-decl` and `FEATURE_SECURE_PROCESSING` to `true`. Set
  * `external-general-entities`, `external-parameter-entities`, `load-external-dtd`, `SUPPORT_DTD`
  * and `IS_SUPPORTING_EXTERNAL_ENTITIES` to `false`. Set `ACCESS_EXTERNAL_DTD`,
- * `ACCESS_EXTERNAL_SCHEMA` and `ACCESS_EXTERNAL_STYLESHEET` to the empty string. A value that is
- * not a literal is accepted.
+ * `ACCESS_EXTERNAL_SCHEMA` and `ACCESS_EXTERNAL_STYLESHEET` to the empty string.
  *
- * A JAXB `Unmarshaller` cannot be hardened. The rule reports `unmarshal` of a file, stream or
+ * You cannot harden a JAXB `Unmarshaller`. The rule reports `unmarshal` of a file, stream or
  * reader. Parse the input with a hardened parser first. Then give the `XMLStreamReader` or
  * `SAXSource` to `unmarshal`. See the OWASP XML External Entity Prevention Cheat Sheet.
  *
@@ -53,7 +54,7 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * ```
  */
 class XxeVulnerableXmlParser(config: Config) :
-    SecurityRule(config, OwaspCategory.A05, "XML parsers should be hardened against XXE.") {
+    SecurityRule(config, OwaspCategory.A05, "Harden XML parsers against XXE.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
@@ -62,8 +63,9 @@ class XxeVulnerableXmlParser(config: Config) :
     if (!isHardened(scopeOf(expression))) {
       report(
           expression,
-          "$factory has no XXE hardening. Disable DTDs (disallow-doctype-decl). Or set " +
-              "FEATURE_SECURE_PROCESSING and restrict ACCESS_EXTERNAL_DTD.",
+          "$factory has no XXE hardening. Disable DTDs (disallow-doctype-decl). " +
+              "Alternatively, set " +
+              "FEATURE_SECURE_PROCESSING. Also restrict ACCESS_EXTERNAL_DTD.",
       )
     }
   }
@@ -74,7 +76,7 @@ class XxeVulnerableXmlParser(config: Config) :
     if (!isParsedSafely(input, call)) {
       report(
           call,
-          "A JAXB Unmarshaller cannot be hardened against XXE. Parse the input with a hardened " +
+          "You cannot harden a JAXB Unmarshaller against XXE. Parse the input with a hardened " +
               "XMLInputFactory or SAXParserFactory first. Then unmarshal the XMLStreamReader or " +
               "SAXSource.",
       )
@@ -139,8 +141,7 @@ class XxeVulnerableXmlParser(config: Config) :
             it.left?.text in EXPAND_PROPERTIES && it.right?.text == "false"
           }
 
-  // A setting hardens only with the right value; values that are not literals get the benefit of
-  // the doubt.
+  // A setting hardens only with the right value. Values that are not literals pass the check.
   private fun KtCallExpression.hardensSetting(): Boolean {
     val key = argument(0)?.text?.lowercase().orEmpty()
     val required = REQUIREMENTS.entries.firstOrNull { it.key in key }?.value

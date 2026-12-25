@@ -1,4 +1,5 @@
-// Generates docs/<module>/rules.md from the rule sources and config.yml, and checks it is current.
+// Generates docs/<module>/rules.md from the rule sources and config.yml, and checks that it is
+// current.
 import securityscanner.docs.GenerateRuleDocs
 import securityscanner.docs.VerifyRuleDocs
 

@@ -13,12 +13,14 @@ import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
 /**
- * Reports JSON Web Tokens that are accepted without verifying their signature: jjwt's unsecured
- * parse methods and `SignatureAlgorithm.NONE`, auth0 `JWT.decode` and `Algorithm.none()`, and
- * Nimbus `PlainJWT`. It also reports Nimbus `SignedJWT.parse` and `JWTParser.parse` when the same
- * function reads the claims and does not verify the token (no `verify(`, `.process(`, `JWSVerifier`
- * or `DefaultJWTProcessor`). An attacker can forge such tokens with any claims. Read the OWASP JSON
- * Web Token Cheat Sheet. Always verify the signature with a trusted key.
+ * Reports JSON Web Tokens that the code accepts without a signature check. The rule reports the
+ * unsecured parse methods of jjwt and `SignatureAlgorithm.NONE`. It also reports auth0 `JWT.decode`
+ * and `Algorithm.none()`, and Nimbus `PlainJWT`. The rule reports Nimbus `SignedJWT.parse` and
+ * `JWTParser.parse` when the same function reads the claims and does not verify the token. That is,
+ * the function has no `verify(`, `.process(`, `JWSVerifier` or `DefaultJWTProcessor`. An attacker
+ * can forge such tokens with any claims.
+ *
+ * Read the OWASP JSON Web Token Cheat Sheet. Always verify the signature with a trusted key.
  *
  * Noncompliant:
  * ```kotlin
@@ -38,7 +40,7 @@ class JwtSignatureNotVerified(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "JSON Web Tokens should not be accepted without signature verification.",
+        "Do not accept JSON Web Tokens without a signature check.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -46,7 +48,7 @@ class JwtSignatureNotVerified(config: Config) :
     if (isUnverifiedNimbusParse(expression)) {
       report(
           expression,
-          "The claims of this parsed JWT are read but the signature is not verified. " +
+          "The code reads the claims of this parsed JWT but does not verify the signature. " +
               "Verify the signature with a JWSVerifier or a JWTProcessor.",
       )
       return

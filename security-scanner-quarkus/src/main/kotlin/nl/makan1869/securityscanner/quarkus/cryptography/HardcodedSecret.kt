@@ -21,13 +21,15 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
- * Reports secrets committed as configuration defaults in Quarkus code: a MicroProfile Config
- * `@ConfigProperty(name = "...", defaultValue = "literal")` and a SmallRye
- * `@WithDefault("literal")` on a member of a `@ConfigMapping` interface, when the property is named
- * like a secret (password, token, api key...). Anyone with the source, or any deployment that
- * forgets to set the property, gets the default. Only these annotation defaults are reported;
- * secret-named declarations initialised with a literal are left to the core `HardcodedSecret` rule.
- * The secret value is never included in the message.
+ * Reports secrets that the code commits as configuration defaults in Quarkus. The rule reports a
+ * MicroProfile Config `@ConfigProperty(name = "...", defaultValue = "literal")`. It also reports a
+ * SmallRye `@WithDefault("literal")` on a member of a `@ConfigMapping` interface. The rule reports
+ * them when the property has a name like a secret (password, token, api key...). Anyone with the
+ * source gets the default. A deployment that forgets to set the property also gets the default.
+ *
+ * The rule reports only these annotation defaults. The core `HardcodedSecret` rule covers
+ * secret-named declarations that a literal initializes. The message never contains the secret
+ * value.
  *
  * Noncompliant:
  * ```kotlin
@@ -48,12 +50,14 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * ```
  */
 class HardcodedSecret(config: Config) :
-    SecurityRule(config, OwaspCategory.A04, "Secrets must not be hardcoded in source code.") {
+    SecurityRule(config, OwaspCategory.A04, "Do not hardcode secrets in source code.") {
 
   @Configuration("Property names that denote a secret.")
   private val secretNamePattern: Regex by config(DEFAULT_SECRET_NAMES) { Regex(it) }
 
-  @Configuration("Names that look like labels or keys rather than secret values; never reported.")
+  @Configuration(
+      "Names that look like labels or keys and not like secret values. They are never reported.",
+  )
   private val ignoredNamePattern: Regex by config(DEFAULT_IGNORED_NAMES) { Regex(it) }
 
   override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
@@ -66,8 +70,8 @@ class HardcodedSecret(config: Config) :
     ) {
       report(
           annotationEntry,
-          "A secret property is given a literal default value; remove the default and " +
-              "provide the secret from the environment or a secret store.",
+          "The code gives a secret property a literal default value. Remove the default. " +
+              "Provide the secret from the environment or a secret store.",
       )
     }
   }

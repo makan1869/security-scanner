@@ -9,8 +9,7 @@ import org.jetbrains.kotlin.psi.KtAnnotationEntry
 
 /**
  * Reports `@EnableWebSecurity(debug = true)`. Debug mode logs request details such as headers,
- * cookies and the security filter chain, which leaks sensitive data; it must never be enabled in
- * production.
+ * cookies and the security filter chain. This leaks sensitive data. Never turn it on in production.
  *
  * Noncompliant:
  * ```kotlin
@@ -28,7 +27,7 @@ class SpringSecurityDebugEnabled(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A02,
-        "Spring Security debug mode should not be enabled.",
+        "Do not turn on the debug mode of Spring Security.",
     ) {
 
   override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
@@ -39,8 +38,8 @@ class SpringSecurityDebugEnabled(config: Config) :
     ) {
       report(
           annotationEntry,
-          "@EnableWebSecurity(debug = true) logs sensitive request data; " +
-              "remove 'debug = true' outside of local troubleshooting.",
+          "@EnableWebSecurity(debug = true) logs sensitive request data. " +
+              "Use 'debug = true' only for local troubleshooting.",
       )
     }
   }

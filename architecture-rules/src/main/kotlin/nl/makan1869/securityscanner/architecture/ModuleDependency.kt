@@ -16,15 +16,15 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 /**
- * Modules may only depend on the shared module: every rule module depends on
- * `security-scanner-core` and on nothing else, `security-scanner-core` depends on no other module,
- * and only aggregator modules (`security-scanner-all`) may depend on everything.
+ * Modules may depend only on the shared module. Every rule module depends on
+ * `security-scanner-core` and on nothing else. `security-scanner-core` depends on no other module.
+ * Only aggregator modules (`security-scanner-all`) may depend on everything.
  *
- * A dependency between two rule modules would also load the other module's rule set for every user,
- * because detekt registers all rule set providers it finds on the plugin classpath.
+ * A dependency between two rule modules would load the rule set of the other module for every user.
+ * The reason is that detekt registers all rule set providers on the plugin classpath.
  *
- * Checks the `project(":...")` and `projects.xxx` dependencies in a module's `build.gradle.kts`,
- * and imports of another module's package in its sources.
+ * The rule checks the `project(":...")` and `projects.xxx` dependencies in the `build.gradle.kts`
+ * of a module. It also checks the imports of the package of another module in its sources.
  *
  * Noncompliant:
  * ```kotlin
@@ -42,9 +42,9 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * ```
  */
 class ModuleDependency(config: Config) :
-    Rule(config, "Modules may only depend on the shared core module.") {
+    Rule(config, "Modules may depend only on the shared core module.") {
 
-  @Configuration("Names of the modules (directories) that are checked.")
+  @Configuration("Names of the modules (directories) that the rule checks.")
   private val modules: List<String> by
       config(
           listOf(
@@ -62,7 +62,7 @@ class ModuleDependency(config: Config) :
   private val aggregatorModules: List<String> by config(listOf("security-scanner-all"))
 
   @Configuration(
-      "Base package; a module's own package is the base package plus the last part of its name.",
+      "Base package. A module's own package is the base package plus the last part of its name.",
   )
   private val basePackage: String by config("nl.makan1869.securityscanner")
 
@@ -128,11 +128,11 @@ class ModuleDependency(config: Config) :
     if (!allowed) {
       val hint =
           if (module == sharedModule) {
-            "it must not depend on other modules"
+            "Do not depend on other modules"
           } else {
-            "only $sharedModule is allowed"
+            "Depend only on $sharedModule"
           }
-      report(Finding(Entity.from(element), "Module '$module' $verb '$target'; $hint."))
+      report(Finding(Entity.from(element), "Module '$module' $verb '$target'. $hint."))
     }
   }
 

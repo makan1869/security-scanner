@@ -27,8 +27,8 @@ private val MUTATING_METHODS = setOf("POST", "PUT", "PATCH", "DELETE")
  * including endpoints that you add later. Permit only specific public paths. Require authentication
  * for the rest. See the OWASP Authorization Cheat Sheet.
  *
- * The rule also reports a catch-all path that is limited to a state-changing method, for example
- * `requestMatchers(HttpMethod.POST, ALL_PATHS).permitAll()`, where `ALL_PATHS` is the pattern that
+ * The rule also reports a catch-all path that is limited to a state-changing method. An example is
+ * `requestMatchers(HttpMethod.POST, ALL_PATHS).permitAll()`. Here `ALL_PATHS` is the pattern that
  * matches every path. A matcher with only a method, such as `requestMatchers(HttpMethod.POST)`,
  * matches every path. The rule does not report catch-alls for GET, HEAD and OPTIONS. OPTIONS is the
  * CORS preflight request.
@@ -54,7 +54,7 @@ class PermitAllOnAnyRequest(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "Authorization should not permit all requests.",
+        "Do not let authorization permit all requests.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -69,7 +69,8 @@ class PermitAllOnAnyRequest(config: Config) :
     if (permitsEverything) {
       report(
           expression,
-          "Requests are permitted without authentication for every path. Permit only specific " +
+          "The configuration permits requests without authentication for every path. " +
+              "Permit only specific " +
               "paths. Require authentication for anyRequest().",
       )
     }

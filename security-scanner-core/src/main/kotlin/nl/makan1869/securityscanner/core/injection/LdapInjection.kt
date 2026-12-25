@@ -19,20 +19,21 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 
 /**
  * Reports LDAP filters and LDAP names that the code builds from dynamic strings. A filter looks
- * like `"(uid=$username)"`. The rule examines filters that go to `search`, as in JNDI
+ * like `"(uid=$username)"`. The rule examines filters that the code passes to `search`, as in JNDI
  * `DirContext.search`. The name is the same in Spring `LdapTemplate.search`, so the rule examines
  * that call too.
  *
  * The rule also examines distinguished names (DNs) such as `"uid=$user,ou=people"`. It reports a
- * dynamic DN in the first argument of `search` when the second argument is a filter or the file
- * imports `javax.naming` and the call has three arguments. It reports a dynamic DN in `lookup`,
- * `bind`, `rebind`, `unbind` and `createSubcontext` when the file imports `javax.naming` or
- * `jakarta.naming`. It also reports a dynamic DN in `LdapName(...)`.
+ * dynamic DN in the first argument of `search` in two cases. In the first case, the second argument
+ * is a filter. In the second case, the file imports `javax.naming` and the call has three
+ * arguments. It reports a dynamic DN in `lookup`, `bind`, `rebind`, `unbind` and `createSubcontext`
+ * when the file imports `javax.naming` or `jakarta.naming`. It also reports a dynamic DN in
+ * `LdapName(...)`.
  *
  * A value is safe when an LDAP encoder wraps it. Examples are `encodeForLDAP(...)` and
  * `filterEncode(...)` for filters, and `encodeForDN(...)` and `Rdn.escapeValue(...)` for DNs. Use
- * filter arguments (`{0}`), as the OWASP LDAP Injection Prevention cheat sheet says. The Spring
- * rule set covers the other Spring LDAP methods.
+ * filter arguments (`{0}`). See the OWASP LDAP Injection Prevention cheat sheet. The Spring rule
+ * set covers the other Spring LDAP methods.
  *
  * Noncompliant:
  * ```kotlin
@@ -49,7 +50,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * ```
  */
 class LdapInjection(config: Config) :
-    SecurityRule(config, OwaspCategory.A05, "LDAP filters should not be built from input.") {
+    SecurityRule(config, OwaspCategory.A05, "Do not build LDAP filters from input.") {
 
   @Configuration("simple names of methods that take an LDAP filter string")
   private val sinkMethods: List<String> by config(listOf("search"))
@@ -109,7 +110,7 @@ class LdapInjection(config: Config) :
   private fun reportFilter(call: KtCallExpression, name: String) {
     report(
         call,
-        "'$name' receives an LDAP filter or name built from dynamic values; this allows LDAP " +
+        "'$name' receives an LDAP filter or name built from dynamic values. This allows LDAP " +
             "injection. Use filter arguments ({0}). Escape names with an LDAP encoder.",
     )
   }
@@ -117,7 +118,7 @@ class LdapInjection(config: Config) :
   private fun reportDn(call: KtCallExpression, name: String) {
     report(
         call,
-        "'$name' receives an LDAP name built from dynamic values; this allows LDAP injection. " +
+        "'$name' receives an LDAP name built from dynamic values. This allows LDAP injection. " +
             "Escape each value with an LDAP name encoder such as Rdn.escapeValue().",
     )
   }

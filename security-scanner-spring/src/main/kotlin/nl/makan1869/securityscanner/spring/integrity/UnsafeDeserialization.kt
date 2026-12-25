@@ -12,8 +12,8 @@ import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
  * Reports Spring components that deserialize with Java native serialization:
  * `JdkSerializationRedisSerializer`, `DefaultDeserializer` and the HTTP invoker remoting exporters
  * `HttpInvokerServiceExporter` and `RemoteInvocationSerializingExporter` (also when subclassed).
- * Use a JSON or other schema-based serializer instead. Plain JVM deserialization sinks such as
- * `ObjectInputStream` are covered by the `UnsafeDeserialization` rule of the core rule set.
+ * Use a JSON or other schema-based serializer instead. The `UnsafeDeserialization` rule of the core
+ * rule set covers plain JVM deserialization sinks such as `ObjectInputStream`.
  *
  * Noncompliant:
  * ```kotlin
@@ -31,7 +31,7 @@ class UnsafeDeserialization(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A08,
-        "Untrusted data should not be deserialized into arbitrary types.",
+        "Do not deserialize untrusted data into arbitrary types.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {
@@ -49,8 +49,8 @@ class UnsafeDeserialization(config: Config) :
   private fun reportSink(element: KtElement, sink: String) {
     report(
         element,
-        "Unsafe deserialization via $sink can instantiate attacker-chosen classes; use a " +
-            "schema-based format or restrict the allowed types.",
+        "Unsafe deserialization with $sink can instantiate attacker-chosen classes. Use a " +
+            "schema-based format. Alternatively, restrict the allowed types.",
     )
   }
 

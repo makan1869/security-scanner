@@ -22,12 +22,12 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
  * view names. Choose the view name with a `when` expression or a map. See the OWASP Server Side
  * Template Injection Prevention Cheat Sheet.
  *
- * The rule reports a handler in a `@Controller` class (not `@RestController`, and without
- * `@ResponseBody`) that returns a request parameter, path variable, header, cookie or model
- * attribute, or a string that contains one. It also reports `ModelAndView(..)`, `setViewName(..)`,
- * `viewName = ..` and `Rendering.view(..)` with such a value. The rule skips values that start with
- * `redirect:` or `forward:`, because `OpenRedirect` reports them. The rule skips a parameter that
- * an `if`, `when`, `require` or `check` examines.
+ * The rule examines handlers in a `@Controller` class. The class is not `@RestController`, and the
+ * handler has no `@ResponseBody`. The rule reports a handler that returns a request parameter, path
+ * variable, header, cookie or model attribute, or a string that contains one. It also reports
+ * `ModelAndView(..)`, `setViewName(..)`, `viewName = ..` and `Rendering.view(..)` with such a
+ * value. The rule skips values that start with `redirect:` or `forward:`, because `OpenRedirect`
+ * reports them. The rule skips a parameter that an `if`, `when`, `require` or `check` examines.
  *
  * Noncompliant:
  * ```kotlin
@@ -58,7 +58,7 @@ class ViewNameInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "View names should not be built from user input.",
+        "Do not build view names from user input.",
     ) {
 
   override fun visitNamedFunction(function: KtNamedFunction) {
@@ -107,7 +107,8 @@ class ViewNameInjection(config: Config) :
     report(
         element,
         "The view name comes from user input. Template engines such as Thymeleaf can run " +
-            "expressions in a view name. Return a fixed view name or choose one from an " +
+            "expressions in a view name. Return a fixed view name. " +
+            "Alternatively, choose one from an " +
             "allow-list.",
     )
   }

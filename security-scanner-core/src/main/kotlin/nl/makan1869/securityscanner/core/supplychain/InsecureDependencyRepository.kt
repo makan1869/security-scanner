@@ -42,8 +42,8 @@ private fun KtCallExpression.isInsideCall(name: String): Boolean = parents.any {
 
 /**
  * Reports Gradle dependency repositories that use plain HTTP or allow an insecure protocol. An
- * attacker on the network path can change artifacts that Gradle downloads over HTTP. The URLs
- * `http://localhost` and `http://127.0.0.1` are allowed. The rule also checks `buildscript {
+ * attacker on the network path can change artifacts that Gradle downloads over HTTP. The rule
+ * allows the URLs `http://localhost` and `http://127.0.0.1`. The rule also checks `buildscript {
  * repositories { } }` and `pluginManagement { repositories { } }`.
  *
  * The rule reports `jcenter()` inside `repositories { }`. JCenter is sunset and read-only. Use
@@ -53,11 +53,11 @@ private fun KtCallExpression.isInsideCall(name: String): Boolean = parents.any {
  * `apply(from = uri("http://..."))` and `apply { from("http://...") }`. Gradle runs these scripts
  * with full build privileges.
  *
- * Option `reportMavenLocal` reports `mavenLocal()` inside `repositories { }`. The build then
+ * The option `reportMavenLocal` reports `mavenLocal()` inside `repositories { }`. The build then
  * depends on the content of `~/.m2`. The rule does not report it inside `publishing { repositories
  * { } }`.
  *
- * Option `reportRemoteScripts` reports each remote script from `apply(from = ...)`, also with
+ * The option `reportRemoteScripts` reports each remote script from `apply(from = ...)`, also with
  * HTTPS. Such a script is unpinned code that runs at build time.
  *
  * See the OWASP Software Supply Chain Security and Vulnerable Dependency Management cheat sheets.
@@ -88,7 +88,7 @@ class InsecureDependencyRepository(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A03,
-        "Dependency repositories should be accessed over HTTPS.",
+        "Access dependency repositories over HTTPS.",
     ) {
 
   @Configuration(
@@ -178,7 +178,7 @@ class InsecureDependencyRepository(config: Config) :
     if (url.startsWith("http://", ignoreCase = true) && !LOCAL_URL.containsMatchIn(url)) {
       report(
           call,
-          "The build script is fetched over plain HTTP and then run. " +
+          "Gradle fetches the build script over plain HTTP and then runs it. " +
               "Use a local, reviewed script.",
       )
     } else if (reportRemoteScripts && url.startsWith("https://", ignoreCase = true)) {
@@ -193,7 +193,7 @@ class InsecureDependencyRepository(config: Config) :
   private fun reportInsecureProtocol(element: KtExpression) {
     report(
         element,
-        "The repository allows an insecure protocol. Remove allowInsecureProtocol and use HTTPS.",
+        "The repository allows an insecure protocol. Remove allowInsecureProtocol. Use HTTPS.",
     )
   }
 

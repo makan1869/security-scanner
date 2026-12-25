@@ -36,7 +36,7 @@ private fun KtExpression?.chainNames(): List<String> =
 
 /**
  * `true` if this call writes a log entry on a receiver chain that contains a name matching
- * [loggers], e.g. `log.info(..)`, `logger.info { .. }` or `log.atInfo().addArgument(..)`.
+ * [loggers]. Examples are `log.info(..)`, `logger.info { .. }` and `log.atInfo().addArgument(..)`.
  */
 @InternalSecurityScannerApi
 fun KtCallExpression.isLoggerCall(loggers: Regex): Boolean {

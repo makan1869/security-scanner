@@ -203,4 +203,33 @@ class PathTraversalTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `reports File built from GraphQL and WebSocket parameters`() {
+    val code =
+        """
+        import org.eclipse.microprofile.graphql.Query
+        class A {
+            @Query
+            fun file(name: String) = File(baseDir, name).readText()
+            @OnTextMessage
+            fun message(name: String) = File(baseDir, name).readText()
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(2)
+  }
+
+  @Test
+  fun `does not treat a Query annotation without a GraphQL import as user input`() {
+    val code =
+        """
+        class A {
+            @Query
+            fun file(name: String) = File(baseDir, name).readText()
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

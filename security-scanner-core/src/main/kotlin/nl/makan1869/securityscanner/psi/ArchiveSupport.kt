@@ -24,9 +24,9 @@ private val RESOLVERS = setOf("resolve", "resolveSibling")
 
 /**
  * The calls in this function that build a file path from the name of an archive entry. The name
- * must come from a ZIP, JAR or TAR entry and must not be reduced to its last path segment. The
- * calls are `File(..)`, `resolve(..)`, `Paths.get(..)` and `Path.of(..)`. The name can be used
- * directly or through one local `val`.
+ * must come from a ZIP, JAR or TAR entry. The code must not reduce it to its last path segment. The
+ * calls are `File(..)`, `resolve(..)`, `Paths.get(..)` and `Path.of(..)`. The name can be direct or
+ * come through one local `val`.
  */
 @InternalSecurityScannerApi
 fun KtNamedFunction.archiveNameSinks(): Set<KtCallExpression> {
@@ -49,7 +49,7 @@ fun KtNamedFunction.archiveNameSinks(): Set<KtCallExpression> {
   return sinks
 }
 
-// Expressions like `entry.name`, `entry.getName()` and `zip.nextEntry!!.name`.
+// Expressions such as `entry.name`, `entry.getName()` and `zip.nextEntry!!.name`.
 private fun KtNamedFunction.entryNames(entries: Set<String>): List<KtExpression> =
     collectDescendantsOfType<KtQualifiedExpression> { qualified ->
       qualified.selectorName in NAME_SELECTORS && qualified.receiverExpression.isEntry(entries)
@@ -63,7 +63,7 @@ private fun KtExpression.isEntry(entries: Set<String>): Boolean {
           expression.selectorExpression?.isEntrySource() == true
 }
 
-// `true` if the name is reduced to its last path segment.
+// `true` if the code reduces the name to its last path segment.
 private fun KtExpression.isReduced(): Boolean =
     parents
         .takeWhile { it !is KtNamedFunction }

@@ -27,12 +27,16 @@ private val PATH_FACTORY_RECEIVERS = setOf("Paths", "Path")
 private val RESOLVE_METHODS = setOf("resolve", "resolveSibling")
 
 /**
- * Reports file-system access inside a Spring request handler or Spring Shell command
- * (`@ShellMethod` or `@Command`, whose parameters are typed in by whoever can reach the shell)
- * where the path is built from user input (request parameters, path variables, or the original name
- * of an uploaded file). Input such as `../../etc/passwd` escapes the intended directory. Reduce the
- * input to a plain file name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`) or normalize the
- * resolved path and verify it still starts with the base directory.
+ * Reports file-system access inside a Spring request handler or Spring Shell command where the code
+ * builds the path from user input. A Spring Shell command is a function with `@ShellMethod` or
+ * `@Command`. Its parameters come from whoever can reach the shell. User input is request
+ * parameters, path variables, or the original name of an uploaded file. The rule also examines
+ * Spring for GraphQL handlers (`@QueryMapping`) and STOMP message handlers (`@MessageMapping`). In
+ * these handlers, `@Argument` and payload parameters are user input.
+ *
+ * Input such as `../../etc/passwd` escapes the intended directory. Reduce the input to a plain file
+ * name (`FilenameUtils.getName(x)`, `Paths.get(x).fileName`). Alternatively, normalize the resolved
+ * path and verify that it still starts with the base directory.
  *
  * Noncompliant:
  * ```kotlin
@@ -56,11 +60,12 @@ private val RESOLVE_METHODS = setOf("resolve", "resolveSibling")
  * ```
  */
 class PathTraversal(config: Config) :
-    SecurityRule(config, OwaspCategory.A01, "File paths should not be built from user input.") {
+    SecurityRule(config, OwaspCategory.A01, "Do not build file paths from user input.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    val userInput = expression.handlerUserInput(includeShell = true) ?: return
+    val userInput =
+        expression.handlerUserInput(includeShell = true, includeMessaging = true) ?: return
     val ancestors = expression.parents.toList()
     val coveredElsewhere =
         ancestors.any { it is KtExpression && it.isFileNameReduction() } ||
@@ -68,8 +73,9 @@ class PathTraversal(config: Config) :
     if (!coveredElsewhere && expression.isTaintedSink(userInput)) {
       report(
           expression,
-          "File path is built from user input (path traversal); use only the file name " +
-              "(FilenameUtils.getName) or normalize the path and check it stays inside the base " +
+          "The code builds a file path from user input (path traversal). Use only the file name " +
+              "(FilenameUtils.getName). Alternatively, normalize the path and check that it stays " +
+              "inside the base " +
               "directory.",
       )
     }

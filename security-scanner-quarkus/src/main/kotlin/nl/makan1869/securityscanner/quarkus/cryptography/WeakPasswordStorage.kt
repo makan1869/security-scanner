@@ -17,8 +17,8 @@ import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
 /**
- * Reports weak password storage with Quarkus Security: a quarkus-security-jpa
- * `@Password(PasswordType.CLEAR)` field, which stores the password in plain text, and
+ * Reports weak password storage with Quarkus Security. The rule reports a quarkus-security-jpa
+ * `@Password(PasswordType.CLEAR)` field, which stores the password in plain text. It also reports
  * `BcryptUtil.bcryptHash(password, iterationCount)` with a literal iteration count below
  * `minimumIterationCount` (default 10).
  *
@@ -42,7 +42,7 @@ class WeakPasswordStorage(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A04,
-        "Passwords must be stored as strong, adaptive hashes.",
+        "Store passwords as strong, adaptive hashes.",
     ) {
 
   @Configuration("Minimum accepted literal BCrypt iteration count (log rounds).")
@@ -58,7 +58,7 @@ class WeakPasswordStorage(config: Config) :
     if (name == "CLEAR") {
       report(
           annotationEntry,
-          "@Password(PasswordType.CLEAR) stores passwords in plain text; use the default " +
+          "@Password(PasswordType.CLEAR) stores passwords in plain text. Use the default " +
               "modular crypt format (bcrypt) instead.",
       )
     }
@@ -75,8 +75,8 @@ class WeakPasswordStorage(config: Config) :
     if (count != null && count < minimumIterationCount) {
       report(
           expression,
-          "BCrypt iteration count $count is below the minimum of $minimumIterationCount; " +
-              "raise it or use the default.",
+          "BCrypt iteration count $count is below the minimum of $minimumIterationCount. " +
+              "Raise it. Alternatively, use the default.",
       )
     }
   }

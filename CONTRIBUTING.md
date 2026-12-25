@@ -38,8 +38,25 @@ To test a local build in another project, publish to Maven Local. Then use the `
 
 ```kotlin
 repositories { mavenLocal() }
-dependencies { detektPlugins("io.github.makan1869:security-scanner-spring:0.0.2-SNAPSHOT") }
+dependencies { detektPlugins("io.github.makan1869:security-scanner-spring:0.0.3-SNAPSHOT") }
 ```
+
+## Dependency verification
+
+The build verifies the SHA-256 checksum of each dependency against
+`gradle/verification-metadata.xml`. The build fails if a checksum is missing or wrong.
+
+When you add or update a dependency or a Gradle plugin, update the checksums. Use an empty
+Gradle user home, so that Gradle reads all POM files as on CI:
+
+```shell
+GRADLE_USER_HOME="$(mktemp -d)" ./gradlew --write-verification-metadata sha256 \
+  help check publishToMavenLocal
+```
+
+Examine the changes in `gradle/verification-metadata.xml` before you commit them. Dependabot
+pull requests do not update this file. Run the command on the Dependabot branch, and add the
+result to the pull request.
 
 ## Project structure
 

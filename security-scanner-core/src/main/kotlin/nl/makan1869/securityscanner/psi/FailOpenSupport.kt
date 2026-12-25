@@ -33,13 +33,13 @@ fun KtCallExpression.continuesReactiveChain(): Boolean =
 
 /**
  * `true` if the catch body swallows the failure and carries on. A body fails open when it is empty
- * or only logs, returns `true`, or [continuesChain] accepts one of its calls. A body that rethrows,
- * returns anything but `true` (including a bare `return`), assigns a `status`, or calls one of
- * [failClosedCalls] fails closed and is never reported.
+ * or only logs, returns `true`, or [continuesChain] accepts one of its calls. A body fails closed
+ * when it rethrows, returns anything but `true` (including a bare `return`), assigns a `status`, or
+ * calls one of [failClosedCalls]. The rule never reports such a body.
  *
  * @param loggerNames names of logger variables, see [isLoggerCall]
  * @param failClosedCalls names of calls that deny the request
- * @param continuesChain recognises a call that hands the request on to the rest of the chain
+ * @param continuesChain recognizes a call that passes the request to the rest of the chain
  */
 @InternalSecurityScannerApi
 fun KtCatchClause.failsOpen(
@@ -59,8 +59,8 @@ fun KtCatchClause.failsOpen(
 /** Report message shared by the fail-open rules. */
 @InternalSecurityScannerApi
 fun failOpenMessage(type: String): String =
-    "'$type' is swallowed and execution continues; fail closed by rethrowing, " +
-        "returning a denial or sending an error status."
+    "The code swallows '$type' and execution continues. Fail closed: rethrow the exception, " +
+        "return a denial or send an error status."
 
 private val CHAIN = Regex("(?i)chain")
 

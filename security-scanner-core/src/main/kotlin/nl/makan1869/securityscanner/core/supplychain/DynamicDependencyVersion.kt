@@ -20,14 +20,15 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
 /**
  * Reports Gradle dependencies with a dynamic version: `+`, `1.+`, `latest.release`,
  * `latest.integration`, `latest.milestone` or a range such as `[1.0,2.0)`. A dynamic version makes
- * the build not reproducible. A bad new release can enter the build without review. Use an exact
- * version. Update it on purpose. Use dependency locking or a version catalog.
+ * the build impossible to reproduce. A bad new release can enter the build without review. Use an
+ * exact version. Change the version only when you decide to. Use dependency locking or a version
+ * catalog.
  *
  * The rule also checks plugin versions: `id("x") version "+"` and `.version("1.+")`. It checks
  * resolution strategies: `force("g:a:+")`, `eachDependency { useVersion("+") }`,
  * `useTarget("g:a:+")` and `substitute(...).using(module("g:a:+"))`.
  *
- * Option `reportSnapshots` also reports `-SNAPSHOT` versions in dependency coordinates.
+ * The option `reportSnapshots` also reports `-SNAPSHOT` versions in dependency coordinates.
  *
  * The rule never reports versions from a version catalog, a variable or a string template.
  *
@@ -54,10 +55,10 @@ class DynamicDependencyVersion(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A03,
-        "Dependencies should use a fixed version, not a dynamic one.",
+        "Use a fixed version, not a dynamic one, for dependencies.",
     ) {
 
-  @Configuration("names of the Gradle dependency configurations whose declarations are checked")
+  @Configuration("names of the Gradle dependency configurations whose declarations the rule checks")
   private val configurations: List<String> by config(DEFAULT_CONFIGURATIONS)
 
   @Configuration("Also report -SNAPSHOT versions in dependency coordinates.")

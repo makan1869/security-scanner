@@ -203,4 +203,42 @@ class PathTraversalTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `reports File built from a GraphQL argument`() {
+    val code =
+        """
+        @QueryMapping
+        fun file(@Argument name: String) = File(baseDir, name).readText()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
+
+  @Test
+  fun `reports Paths built from a STOMP message payload and destination variable`() {
+    val code =
+        """
+        @MessageMapping("/upload/{dir}")
+        fun upload(@DestinationVariable dir: String, @Payload name: String) {
+            Paths.get(dir)
+            File(baseDir, name)
+        }
+        @SubscribeMapping("/files")
+        fun files(name: String) = File(baseDir, name)
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
+
+  @Test
+  fun `does not report a GraphQL parameter without Argument annotation`() {
+    val code =
+        """
+        @QueryMapping
+        fun file(env: DataFetchingEnvironment, name: String) = File(baseDir, name).readText()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

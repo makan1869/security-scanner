@@ -21,18 +21,19 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
 
 // The rules in this rule set work on the PSI only (no type resolution), so they match on simple
-// names. These helpers keep that matching consistent across rules.
+// names. These helpers make that matching the same in all rules.
 
 /**
- * Simple name of the called function or constructor, e.g. `disable` for `http.csrf().disable()`.
+ * Simple name of the called function or constructor. An example is `disable` for
+ * `http.csrf().disable()`.
  */
 @InternalSecurityScannerApi
 val KtCallExpression.calleeName: String?
   get() = (calleeExpression as? KtNameReferenceExpression)?.getReferencedName()
 
 /**
- * The receiver of this call when it is the selector of a qualified expression, e.g. `http.csrf()`
- * for the `disable()` call in `http.csrf().disable()`.
+ * The receiver of this call when it is the selector of a qualified expression. An example is
+ * `http.csrf()` for the `disable()` call in `http.csrf().disable()`.
  */
 @InternalSecurityScannerApi
 val KtCallExpression.receiverExpression: KtExpression?
@@ -86,8 +87,8 @@ fun KtCallExpression.argument(index: Int, name: String? = null): KtExpression? {
 }
 
 /**
- * The name of the call whose lambda argument directly contains this call, e.g. `csrf` for the
- * `disable()` call in `http { csrf { disable() } }`.
+ * The name of the call whose lambda argument directly contains this call. An example is `csrf` for
+ * the `disable()` call in `http { csrf { disable() } }`.
  */
 @InternalSecurityScannerApi
 val KtCallExpression.enclosingLambdaCallName: String?
@@ -103,7 +104,7 @@ val KtExpression.enclosingLambdaCall: KtCallExpression?
   }
 
 /**
- * `true` if the expression is a callable reference to [name], e.g.
+ * `true` if the expression is a callable reference to [name], for example
  * `AbstractHttpConfigurer::disable`.
  */
 @InternalSecurityScannerApi
@@ -136,9 +137,10 @@ fun KtExpression.constantStringValue(): String? {
 }
 
 /**
- * `true` if the expression builds a string from non-constant parts: a string template with `$`
- * expressions, or a `+` concatenation where at least one side is not a constant string literal.
- * Plain references (`query(sql)`) are not considered dynamic, to keep false positives low.
+ * `true` if the expression builds a string from non-constant parts. This is a string template with
+ * `$` expressions, or a `+` concatenation where at least one side is not a constant string literal.
+ * This function does not count plain references (`query(sql)`) as dynamic. This keeps false
+ * positives low.
  */
 @InternalSecurityScannerApi
 fun KtExpression.isDynamicString(): Boolean =
@@ -160,7 +162,7 @@ fun KtExpression.isDynamicString(): Boolean =
       else -> false
     }
 
-/** Short names of the annotations on this declaration, e.g. `PostMapping`. */
+/** Short names of the annotations on this declaration, for example `PostMapping`. */
 @InternalSecurityScannerApi
 val KtAnnotated.annotationNames: Set<String>
   get() = annotationEntries.mapNotNullTo(mutableSetOf()) { it.shortName?.asString() }
@@ -191,7 +193,7 @@ fun KtAnnotationEntry.argument(name: String): KtExpression? =
           null
         }
 
-/** `true` if the expression references any of the [names] (directly or inside a template). */
+/** `true` if the expression references one of the [names] (directly or inside a template). */
 @InternalSecurityScannerApi
 fun KtExpression.referencesAny(names: Set<String>): Boolean {
   if (names.isEmpty()) return false

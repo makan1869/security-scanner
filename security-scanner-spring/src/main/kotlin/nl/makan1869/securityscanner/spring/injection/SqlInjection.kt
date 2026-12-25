@@ -20,24 +20,24 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
- * Reports SQL strings that are built dynamically (string templates, concatenation with
- * non-constants or `String.format`) and passed as the query to Spring `JdbcTemplate`,
- * `NamedParameterJdbcTemplate`, `JdbcClient` or the R2DBC `DatabaseClient`. A local `val` holding
- * such a string that is passed on in the same function is reported as well. Templates that only
- * interpolate `const val`s are fine. The core rule set covers plain JDBC, JPA, Hibernate and jOOQ.
- * A `sql` call on `DSL`, or in a file that imports `org.jooq`, is a jOOQ call and is not reported
- * here.
+ * Reports SQL strings that the code builds dynamically (string templates, concatenation with
+ * non-constants or `String.format`). The code passes these strings as the query to Spring
+ * `JdbcTemplate`, `NamedParameterJdbcTemplate`, `JdbcClient` or the R2DBC `DatabaseClient`. The
+ * rule also reports a local `val` that holds such a string when the same function passes the `val`
+ * as the query. Templates that only interpolate `const val`s are safe. The core rule set covers
+ * plain JDBC, JPA, Hibernate and jOOQ. A `sql` call on `DSL`, or in a file that imports `org.jooq`,
+ * is a jOOQ call. The rule does not report it.
  *
  * The rule also examines the names that `SimpleJdbcCall` and `SimpleJdbcInsert` use:
  * `withProcedureName`, `withFunctionName`, `withSchemaName`, `withCatalogName` and `withTableName`.
  * It reports them when the argument is a dynamic string or a parameter of a request handler. A
- * constant is safe. Use bind parameters and allow-lists for names, as the OWASP SQL Injection
- * Prevention and Query Parameterization cheat sheets say.
+ * constant is safe. Use bind parameters and allow-lists for names. See the OWASP SQL Injection
+ * Prevention and Query Parameterization cheat sheets.
  *
- * `query` and `update` also exist in other libraries (the Vert.x SQL client, Panache), so they are
- * only checked when the receiver looks like a `JdbcTemplate` / `JdbcOperations`: its name, or the
- * declared type of the parameter, property or local `val` it refers to, matches
- * `templateReceiverPattern`.
+ * `query` and `update` also exist in other libraries (the Vert.x SQL client, Panache). The rule
+ * checks them only when the receiver looks like a `JdbcTemplate` / `JdbcOperations`. That is, the
+ * name of the receiver, or the declared type of the parameter, property or local `val` that it
+ * refers to, matches `templateReceiverPattern`.
  *
  * Noncompliant:
  * ```kotlin
@@ -60,15 +60,15 @@ class SqlInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "SQL queries should not be built from dynamic strings.",
+        "Do not build SQL queries from dynamic strings.",
     ) {
 
   @Configuration("simple names of Spring methods that take a SQL string as first argument")
   private val sinkMethods: List<String> by config(DEFAULT_SINK_METHODS)
 
   @Configuration(
-      "sink methods whose names other libraries share; they are only checked on receivers " +
-          "matching templateReceiverPattern",
+      "sink methods whose names other libraries share. The rule checks them only on receivers " +
+          "that match templateReceiverPattern",
   )
   private val templateOnlyMethods: List<String> by config(listOf("query", "update"))
 
@@ -83,7 +83,7 @@ class SqlInjection(config: Config) :
     if (name != null && onTemplate && !expression.isJooq(name)) {
       report(
           expression,
-          "'$name' receives a SQL string built from dynamic values; this allows SQL injection. " +
+          "'$name' receives a SQL string built from dynamic values. This allows SQL injection. " +
               "Use bind parameters (? / :name). Pass the values separately.",
       )
     }
@@ -96,7 +96,7 @@ class SqlInjection(config: Config) :
       report(
           expression,
           "'$nameCall' receives a database object name built from dynamic values or request " +
-              "input; this allows SQL injection. Use a constant name or an allow-list.",
+              "input. This allows SQL injection. Use a constant name or an allow-list.",
       )
     }
   }

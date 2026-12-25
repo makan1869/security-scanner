@@ -166,4 +166,20 @@ class ReflectedXssTest {
             .trimIndent()
     assertThat(rule.lint(spring, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `does not report HTML built in GraphQL or WebSocket handlers`() {
+    val code =
+        """
+        import org.eclipse.microprofile.graphql.Query
+        class A {
+            @Query
+            fun hello(name: String) = "<h1>Hello ${'$'}{name}</h1>"
+            @OnTextMessage
+            fun hi(name: String) = "<b>${'$'}{name}</b>"
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

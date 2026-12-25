@@ -21,16 +21,16 @@ const val DEFAULT_IGNORED_NAMES: String =
 private val PLACEHOLDER = Regex("""\\?\$\{.*}""")
 
 /**
- * `true` if [name] matches [secretNames] and does not match [ignoredNames], i.e. it denotes a
- * secret value rather than a label such as `PASSWORD_PARAM`.
+ * `true` if [name] matches [secretNames] and does not match [ignoredNames]. That is, it denotes a
+ * secret value and not a label such as `PASSWORD_PARAM`.
  */
 @InternalSecurityScannerApi
 fun isSecretName(name: String, secretNames: Regex, ignoredNames: Regex): Boolean =
     secretNames.matches(name) && !ignoredNames.matches(name)
 
 /**
- * `true` if [value] looks like an actual secret: not blank, free of whitespace (so not prose) and
- * not a `${...}` placeholder.
+ * `true` if [value] looks like an actual secret. It is not blank, it has no whitespace (so it is
+ * not prose) and it is not a `${...}` placeholder.
  */
 @InternalSecurityScannerApi
 fun isSecretValue(value: String): Boolean =

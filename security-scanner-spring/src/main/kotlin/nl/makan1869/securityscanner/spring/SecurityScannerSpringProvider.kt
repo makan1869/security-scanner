@@ -10,6 +10,7 @@ import nl.makan1869.securityscanner.spring.accesscontrol.OpenRedirect
 import nl.makan1869.securityscanner.spring.accesscontrol.PathTraversal
 import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnAnyRequest
 import nl.makan1869.securityscanner.spring.accesscontrol.PermitAllOnMutatingHandler
+import nl.makan1869.securityscanner.spring.accesscontrol.ServerSideRequestForgery
 import nl.makan1869.securityscanner.spring.accesscontrol.ShellCommandWithoutAvailability
 import nl.makan1869.securityscanner.spring.accesscontrol.UnprotectedRepositoryRestResource
 import nl.makan1869.securityscanner.spring.authentication.DeprecatedOAuth2Grant
@@ -29,6 +30,7 @@ import nl.makan1869.securityscanner.spring.injection.LdapInjection
 import nl.makan1869.securityscanner.spring.injection.NoSqlInjection
 import nl.makan1869.securityscanner.spring.injection.RedisScriptInjection
 import nl.makan1869.securityscanner.spring.injection.ReflectedXss
+import nl.makan1869.securityscanner.spring.injection.RegexInjection
 import nl.makan1869.securityscanner.spring.injection.SpelInjection
 import nl.makan1869.securityscanner.spring.injection.SqlInjection
 import nl.makan1869.securityscanner.spring.injection.UnsafeJpaSort
@@ -63,6 +65,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::PathTraversal,
               ::PermitAllOnAnyRequest,
               ::PermitAllOnMutatingHandler,
+              ::ServerSideRequestForgery,
               ::ShellCommandWithoutAvailability,
               ::UnprotectedRepositoryRestResource,
               // A02 Security Misconfiguration
@@ -82,6 +85,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
               ::NoSqlInjection,
               ::RedisScriptInjection,
               ::ReflectedXss,
+              ::RegexInjection,
               ::SpelInjection,
               ::SqlInjection,
               ::UnsafeJpaSort,
@@ -108,7 +112,7 @@ class SecurityScannerSpringProvider : RuleSetProvider {
 
   /** Constants of this rule set. */
   companion object {
-    /** The id under which this rule set is configured in `detekt.yml`. */
+    /** The id of this rule set in `detekt.yml`. */
     const val RULE_SET_ID: String = "security-scanner-spring"
   }
 }

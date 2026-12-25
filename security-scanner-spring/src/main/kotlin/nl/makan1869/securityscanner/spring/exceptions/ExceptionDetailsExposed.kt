@@ -33,12 +33,16 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
- * Reports exception internals that are sent to clients: the message, stack trace or `toString()` of
- * an exception (or the exception itself) ending up in a response body, a `ResponseStatusException`,
- * a `ProblemDetail`, the return value of a handler or a response writer. Applies to
- * `@ExceptionHandler` functions, `@ControllerAdvice` / `@RestControllerAdvice` classes and request
- * handlers. Messages and stack traces reveal class names, queries and file paths that help an
- * attacker; send a generic message and log the details instead.
+ * Reports exception internals that the code sends to clients. Examples are the message, stack trace
+ * or `toString()` of an exception (or the exception itself). The rule reports them in these places:
+ * - A response body.
+ * - A `ResponseStatusException` or a `ProblemDetail`.
+ * - The return value of a handler.
+ * - A response writer.
+ *
+ * The rule applies to `@ExceptionHandler` functions, `@ControllerAdvice` / `@RestControllerAdvice`
+ * classes and request handlers. Messages and stack traces reveal class names, queries and file
+ * paths that help an attacker. Send a generic message. Log the details instead.
  *
  * Noncompliant:
  * ```kotlin
@@ -63,7 +67,7 @@ class ExceptionDetailsExposed(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A10,
-        "Exception details should not be exposed to clients.",
+        "Do not expose exception details to clients.",
     ) {
 
   @Configuration("regular expression matching the names of logger variables")
@@ -148,7 +152,7 @@ class ExceptionDetailsExposed(config: Config) :
                     it.parent is KtStringTemplateEntryWithExpression)
       }
 
-  // Stack traces are always sensitive; they are fine in a log call only.
+  // Stack traces are always sensitive. Only a log call may contain them.
   private fun KtNamedFunction.stackTraceUses(variables: Set<String>): List<KtExpression> =
       collectDescendantsOfType<KtExpression> {
         (it.isAccessOn(variables, STACK_TRACE_SELECTORS) ||
@@ -167,10 +171,10 @@ class ExceptionDetailsExposed(config: Config) :
   private companion object {
     const val EXCEPTION_HANDLER = "ExceptionHandler"
     const val EXPOSED_MESSAGE =
-        "Exception details are sent to the client; return a generic message and log the " +
-            "exception server-side instead."
+        "The code sends exception details to the client. Return a generic message. Log the " +
+            "exception on the server instead."
     const val STACK_TRACE_MESSAGE =
-        "The stack trace is exposed; log the exception with a logger instead of printing it."
+        "The code exposes the stack trace. Log the exception with a logger instead of printing it."
     val EXCEPTION_SUFFIXES = listOf("Exception", "Throwable", "Error")
     val EXPOSING_SELECTORS =
         setOf("message", "localizedMessage", "stackTrace", "stackTraceToString", "toString")

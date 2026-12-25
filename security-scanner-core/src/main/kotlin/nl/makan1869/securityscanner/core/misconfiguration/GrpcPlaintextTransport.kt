@@ -12,12 +12,12 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExpression
 
 /**
- * Reports gRPC clients that use `usePlaintext()`. The call turns off TLS, so all data goes over the
+ * Reports gRPC clients that use `usePlaintext()`. The call turns off TLS, so all data crosses the
  * network without encryption. The rule checks builders that start with `ManagedChannelBuilder`,
  * `NettyChannelBuilder` or `OkHttpChannelBuilder` and `forAddress` or `forTarget`. It does not
- * report the targets `localhost`, `127.0.0.1` and `::1`. `InProcessChannelBuilder` is not reported.
- * See the OWASP gRPC Security Cheat Sheet. Use TLS, or mutual TLS, for every channel that leaves
- * the host.
+ * report the targets `localhost`, `127.0.0.1` and `::1`. It does not report
+ * `InProcessChannelBuilder`. See the OWASP gRPC Security Cheat Sheet. Use TLS or mutual TLS for
+ * every channel that leaves the host.
  *
  * Noncompliant:
  * ```kotlin
@@ -31,7 +31,7 @@ import org.jetbrains.kotlin.psi.KtExpression
  * ```
  */
 class GrpcPlaintextTransport(config: Config) :
-    SecurityRule(config, OwaspCategory.A02, "gRPC channels must use TLS, not plaintext.") {
+    SecurityRule(config, OwaspCategory.A02, "Use TLS, not plaintext, for gRPC channels.") {
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
@@ -43,7 +43,7 @@ class GrpcPlaintextTransport(config: Config) :
     if (!isLocal(builder.argument(0))) {
       report(
           expression,
-          "usePlaintext() turns off TLS for this gRPC channel; use TLS or mutual TLS.",
+          "usePlaintext() turns off TLS for this gRPC channel. Use TLS or mutual TLS.",
       )
     }
   }

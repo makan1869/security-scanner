@@ -18,9 +18,10 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * Reports key sizes that are too small. The rule checks `KeyPairGenerator.initialize(n)` for RSA,
  * DSA and DH, and for EC. It checks `KeyGenerator.init(n)` for AES. It also checks
  * `RSAKeyGenParameterSpec(n, ..)` and `ECGenParameterSpec` with a weak curve such as `secp192r1`.
- * The key size must be a literal. The minimum sizes are options. See the OWASP Cryptographic
- * Storage Cheat Sheet. Use RSA with at least 2048 bits, EC with at least 224 bits and AES with at
- * least 128 bits.
+ * The key size must be a literal. The minimum sizes are options.
+ *
+ * See the OWASP Cryptographic Storage Cheat Sheet. Use RSA with at least 2048 bits. Use EC with at
+ * least 224 bits. Use AES with at least 128 bits.
  *
  * Noncompliant:
  * ```kotlin
@@ -37,7 +38,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * ```
  */
 class WeakKeySize(config: Config) :
-    SecurityRule(config, OwaspCategory.A04, "Cryptographic keys must not be too small.") {
+    SecurityRule(config, OwaspCategory.A04, "Do not use cryptographic keys that are too small.") {
 
   @Configuration("Minimum key size in bits for RSA, DSA and DH.")
   private val minimumRsaBits: Int by config(DEFAULT_RSA_BITS)
@@ -88,7 +89,7 @@ class WeakKeySize(config: Config) :
   ) {
     val bits = size?.literalIntValue() ?: return
     if (bits < minimum) {
-      report(call, "A $algorithm key of $bits bits is too small; use at least $minimum bits.")
+      report(call, "A $algorithm key of $bits bits is too small. Use at least $minimum bits.")
     }
   }
 
@@ -96,7 +97,7 @@ class WeakKeySize(config: Config) :
     val curve = call.argument(0)?.constantStringValue() ?: return
     val bits = CURVE_BITS.find(curve)?.groupValues?.get(1)?.toIntOrNull() ?: return
     if (bits < minimumEcBits) {
-      report(call, "The curve $curve is too small; use a curve of at least $minimumEcBits bits.")
+      report(call, "The curve $curve is too small. Use a curve of at least $minimumEcBits bits.")
     }
   }
 

@@ -15,8 +15,8 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * HTTP redirect URI to steal authorization codes and tokens. The rule examines literal arguments of
  * `redirectUri(..)`, `postLogoutRedirectUri(..)` and `redirectUris.add(..)`. It also examines
  * `add(..)` inside a `redirectUris { }` lambda. It reports a URI that contains `*` or starts with
- * `http://`. The hosts `localhost`, `127.0.0.1` and `[::1]` are allowed. See the OWASP OAuth 2.0
- * Protocol Cheat Sheet.
+ * `http://`. The rule allows the hosts `localhost`, `127.0.0.1` and `[::1]`. See the OWASP OAuth
+ * 2.0 Protocol Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -35,7 +35,7 @@ class InsecureOAuth2RedirectUri(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A01,
-        "OAuth2 redirect URIs must be exact HTTPS URIs.",
+        "Use exact HTTPS URIs for OAuth2 redirect URIs.",
     ) {
 
   override fun visitCallExpression(expression: KtCallExpression) {

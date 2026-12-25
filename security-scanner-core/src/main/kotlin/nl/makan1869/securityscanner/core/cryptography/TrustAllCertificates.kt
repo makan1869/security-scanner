@@ -24,13 +24,16 @@ import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtUserType
 
 /**
- * Reports code that disables TLS certificate or host name validation: trust managers with an empty
- * `checkServerTrusted`, host name verifiers that always return `true`, and the "trust everything"
- * helpers of Apache HttpClient and Netty (`NoopHostnameVerifier`, `TrustAllStrategy`,
- * `TrustSelfSignedStrategy`, `InsecureTrustManagerFactory`). It also reports Vert.x `trustAll` and
- * `verifyHost` set to the unsafe value, an empty or `null` endpoint identification algorithm, and
- * the system property `jdk.internal.httpclient.disableHostnameVerification`. The rule checks
- * literal values only. See the OWASP Transport Layer Security Cheat Sheet.
+ * Reports code that disables TLS certificate or host name validation. The rule reports trust
+ * managers with an empty `checkServerTrusted` and host name verifiers that always return `true`. It
+ * also reports the "trust everything" helpers of Apache HttpClient and Netty
+ * (`NoopHostnameVerifier`, `TrustAllStrategy`, `TrustSelfSignedStrategy`,
+ * `InsecureTrustManagerFactory`).
+ *
+ * The rule also reports Vert.x `trustAll` and `verifyHost` set to the unsafe value, an empty or
+ * `null` endpoint identification algorithm, and the system property
+ * `jdk.internal.httpclient.disableHostnameVerification`. The rule checks literal values only. See
+ * the OWASP Transport Layer Security Cheat Sheet.
  *
  * Noncompliant:
  * ```kotlin
@@ -48,7 +51,7 @@ import org.jetbrains.kotlin.psi.KtUserType
  * ```
  */
 class TrustAllCertificates(config: Config) :
-    SecurityRule(config, OwaspCategory.A04, "TLS certificate validation must not be disabled.") {
+    SecurityRule(config, OwaspCategory.A04, "Do not turn off TLS certificate validation.") {
 
   override fun visitClassOrObject(classOrObject: KtClassOrObject) {
     super.visitClassOrObject(classOrObject)
@@ -63,15 +66,15 @@ class TrustAllCertificates(config: Config) :
             function.hasEmptyBody() ->
             report(
                 function,
-                "checkServerTrusted is empty, so every server certificate is accepted; " +
-                    "delegate to the default trust manager.",
+                "checkServerTrusted is empty, so it accepts every server certificate. " +
+                    "Delegate to the default trust manager.",
             )
         function.name == "verify" &&
             "HostnameVerifier" in superTypes &&
             function.returnsOnlyTrue() ->
             report(
                 function,
-                "This HostnameVerifier accepts every host name; keep the default verifier.",
+                "This HostnameVerifier accepts every host name. Keep the default verifier.",
             )
       }
     }
@@ -82,7 +85,7 @@ class TrustAllCertificates(config: Config) :
     val takesAcceptAllLambda =
         expression.argumentExpressions.any { it is KtLambdaExpression && it.returnsOnlyTrue() }
     if (takesAcceptAllLambda && expression.calleeName in VERIFIER_CALLS) {
-      report(expression, "This host name verifier accepts every host name; keep the default one.")
+      report(expression, "This host name verifier accepts every host name. Keep the default one.")
     }
     unsafeSetting(expression)?.let { report(expression, it) }
   }
@@ -100,8 +103,8 @@ class TrustAllCertificates(config: Config) :
     if (expression.getReferencedName() in INSECURE_TYPES && !expression.isInImport()) {
       report(
           expression,
-          "${expression.getReferencedName()} disables TLS validation; " +
-              "trust a proper certificate chain instead.",
+          "${expression.getReferencedName()} disables TLS validation. " +
+              "Trust a proper certificate chain instead.",
       )
     }
   }
@@ -146,7 +149,7 @@ class TrustAllCertificates(config: Config) :
 
   private companion object {
     const val UNSAFE_SETTING_MESSAGE =
-        "This setting disables TLS certificate or host name checks; keep the secure default."
+        "This setting disables TLS certificate or host name checks. Keep the secure default."
 
     const val DISABLE_HOSTNAME_PROPERTY = "jdk.internal.httpclient.disableHostnameVerification"
 

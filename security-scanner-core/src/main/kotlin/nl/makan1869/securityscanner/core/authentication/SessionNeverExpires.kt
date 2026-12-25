@@ -18,13 +18,15 @@ import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
 
 /**
- * Reports sessions that never expire or that live too long. The rule examines
+ * Reports sessions that never expire or that last too long. The rule examines
  * `session.setMaxInactiveInterval(n)` and `session.maxInactiveInterval = n` with a literal `n` that
  * is zero or negative, or larger than `maximumSeconds`. It also examines
  * `setDefaultMaxInactiveInterval(..)` on a receiver with `session` or `repository` in its name,
- * with a `Duration` or a number of seconds. A session that does not expire stays valid after the
- * user stops using it. An attacker can use a stolen session id for a long time. Read the OWASP
- * Session Management Cheat Sheet. Set a short idle timeout.
+ * with a `Duration` or a number of seconds.
+ *
+ * A session that does not expire stays valid after the user stops using it. An attacker can use a
+ * stolen session id for a long time. Read the OWASP Session Management Cheat Sheet. Set a short
+ * idle timeout.
  *
  * Noncompliant:
  * ```kotlin
@@ -42,7 +44,7 @@ class SessionNeverExpires(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A07,
-        "Sessions should expire after a limited idle time.",
+        "Make sessions expire after a limited idle time.",
     ) {
 
   @Configuration("Largest accepted session timeout in seconds.")

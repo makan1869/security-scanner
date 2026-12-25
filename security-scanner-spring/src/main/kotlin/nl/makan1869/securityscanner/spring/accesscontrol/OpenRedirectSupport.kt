@@ -24,7 +24,9 @@ private val DISPATCH_CALLS = setOf("forward", "include")
 /** `true` if the text starts with the `redirect:` or `forward:` view prefix. */
 internal fun String.startsWithPrefix(): Boolean = REDIRECT_PREFIXES.any { startsWith(it) }
 
-/** `true` if the dispatcher is used with `forward` or `include`, directly or through a `val`. */
+/**
+ * `true` if the code uses the dispatcher with `forward` or `include`, directly or through a `val`.
+ */
 internal fun KtCallExpression.isDispatched(): Boolean {
   val self: KtExpression = getQualifiedExpressionForSelector() ?: this
   val outer = self.parent as? KtQualifiedExpression

@@ -16,11 +16,12 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
 /**
- * Reports Redis Lua scripts that are built from dynamic strings or request-handler input:
- * `RedisScript.of(script)`, `DefaultRedisScript(script)`, `setScriptText(script)`, `scriptText =
- * script` and `eval(script, ..)` on a Redis connection or scripting commands. Executing a script
- * (`redisTemplate.execute(script, ..)`) is not reported again; the creation is. Constant scripts
- * and scripts loaded from a `ResourceScriptSource` are fine.
+ * Reports Redis Lua scripts that the code builds from dynamic strings or request-handler input. The
+ * rule examines `RedisScript.of(script)`, `DefaultRedisScript(script)`, `setScriptText(script)`,
+ * `scriptText = script` and `eval(script, ..)` on a Redis connection or scripting commands. The
+ * rule reports the creation of a script. It does not report the execution of a script
+ * (`redisTemplate.execute(script, ..)`) again. Constant scripts and scripts that a
+ * `ResourceScriptSource` loads are safe.
  *
  * Noncompliant:
  * ```kotlin
@@ -40,7 +41,7 @@ class RedisScriptInjection(config: Config) :
     SecurityRule(
         config,
         OwaspCategory.A05,
-        "Redis Lua scripts should not be built from dynamic strings.",
+        "Do not build Redis Lua scripts from dynamic strings.",
     ) {
 
   @Configuration("receivers of 'eval' that denote a Redis connection or scripting commands")
@@ -81,8 +82,8 @@ class RedisScriptInjection(config: Config) :
   ) {
     report(
         element,
-        "'$name' receives a Redis Lua script built from dynamic values; this allows script " +
-            "injection. Use a constant script and pass values as KEYS / ARGV.",
+        "'$name' receives a Redis Lua script built from dynamic values. This allows script " +
+            "injection. Use a constant script. Pass values as KEYS / ARGV.",
     )
   }
 }

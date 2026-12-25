@@ -250,4 +250,17 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `does not report redirects in GraphQL or message handlers`() {
+    val code =
+        """
+        @QueryMapping
+        fun go(@Argument next: String) = "redirect:" + next
+        @MessageMapping("/go")
+        fun go(@Payload url: String, response: HttpServletResponse) = response.sendRedirect(url)
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
 }

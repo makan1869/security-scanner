@@ -21,15 +21,16 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * `Md4PasswordEncoder`, `MessageDigestPasswordEncoder`, `LdapShaPasswordEncoder` and the matching
  * `DelegatingPasswordEncoder` ids) and `User.withDefaultPasswordEncoder()`.
  *
- * The rule also reports weak work factors in integer literals. A `BCryptPasswordEncoder` strength
- * below `minimumBcryptStrength` is reported. The rule checks `Pbkdf2PasswordEncoder(secret,
+ * The rule also reports weak work factors in integer literals. It reports a `BCryptPasswordEncoder`
+ * strength below `minimumBcryptStrength`. The rule checks `Pbkdf2PasswordEncoder(secret,
  * saltLength, iterations, algorithm)` against `minimumPbkdf2Iterations`. It checks
  * `Argon2PasswordEncoder(saltLength, hashLength, parallelism, memory, iterations)` against
- * `minimumArgon2Memory` (KiB) and `minimumArgon2Iterations`. It checks
- * `SCryptPasswordEncoder(cpuCost, memoryCost, parallelization, keyLength, saltLength)` against
- * `minimumScryptCpuCost`. The rule only checks calls that have all positional arguments. It does
- * not report the `defaultsForSpringSecurity` factory methods. See the OWASP Password Storage Cheat
- * Sheet for the recommended work factors.
+ * `minimumArgon2Memory` (KiB) and `minimumArgon2Iterations`.
+ *
+ * It checks `SCryptPasswordEncoder(cpuCost, memoryCost, parallelization, keyLength, saltLength)`
+ * against `minimumScryptCpuCost`. The rule only checks calls that have all positional arguments. It
+ * does not report the `defaultsForSpringSecurity` factory methods. See the OWASP Password Storage
+ * Cheat Sheet for the recommended work factors.
  *
  * Noncompliant:
  * ```kotlin
@@ -48,7 +49,7 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * ```
  */
 class WeakPasswordEncoder(config: Config) :
-    SecurityRule(config, OwaspCategory.A04, "Password encoders must be strong, adaptive hashes.") {
+    SecurityRule(config, OwaspCategory.A04, "Use strong, adaptive hashes as password encoders.") {
 
   @Configuration("Minimum BCrypt strength (log rounds) in a literal.")
   private val minimumBcryptStrength: Int by config(DEFAULT_MINIMUM_BCRYPT_STRENGTH)
@@ -70,11 +71,11 @@ class WeakPasswordEncoder(config: Config) :
     val name = expression.calleeName
     when {
       name in WEAK_ENCODERS ->
-          report(expression, "$name is not a safe password hash; use BCrypt, Argon2 or SCrypt.")
+          report(expression, "$name is not a safe password hash. Use BCrypt, Argon2 or SCrypt.")
       name == "withDefaultPasswordEncoder" ->
           report(
               expression,
-              "User.withDefaultPasswordEncoder() is unsafe for production; encode with a " +
+              "User.withDefaultPasswordEncoder() is unsafe for production. Encode with a " +
                   "BCryptPasswordEncoder instead.",
           )
       name == "BCryptPasswordEncoder" -> checkBcryptStrength(expression)
@@ -99,7 +100,7 @@ class WeakPasswordEncoder(config: Config) :
     if (expression.getReferencedName() == "NoOpPasswordEncoder" && !expression.isInImport()) {
       report(
           expression,
-          "NoOpPasswordEncoder stores passwords in plain text; use a BCryptPasswordEncoder.",
+          "NoOpPasswordEncoder stores passwords in plain text. Use a BCryptPasswordEncoder.",
       )
     }
   }
@@ -111,8 +112,8 @@ class WeakPasswordEncoder(config: Config) :
     if (prefix != null) {
       report(
           expression,
-          "Password id '$prefix' selects a plain-text or fast-hash encoder; " +
-              "store passwords as {bcrypt} or {argon2} hashes.",
+          "Password id '$prefix' selects a plain-text or fast-hash encoder. " +
+              "Store passwords as {bcrypt} or {argon2} hashes.",
       )
     }
   }
@@ -125,8 +126,8 @@ class WeakPasswordEncoder(config: Config) :
     if (strength != null && strength < minimumBcryptStrength) {
       report(
           call,
-          "BCrypt strength $strength is below the minimum of $minimumBcryptStrength; " +
-              "raise it or use the default.",
+          "BCrypt strength $strength is below the minimum of $minimumBcryptStrength. " +
+              "Raise it. Alternatively, use the default.",
       )
     }
   }
@@ -150,8 +151,8 @@ class WeakPasswordEncoder(config: Config) :
       if (value != null && value < minimum) {
         report(
             call,
-            "$parameter $value is below the minimum of $minimum. Increase it or use the " +
-                "defaultsForSpringSecurity factory.",
+            "$parameter $value is below the minimum of $minimum. Increase it. " +
+                "Alternatively, use the defaultsForSpringSecurity factory.",
         )
       }
     }

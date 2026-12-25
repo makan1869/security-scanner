@@ -34,7 +34,7 @@ The rules know:
   `@Value` defaults, `@ExceptionHandler` and `@ControllerAdvice`, and the Redis and remoting
   serializers of Spring.
 
-**Rules:** [rules.md](rules.md) &middot; rule set id: `security-scanner-spring` (plus
+**Rules:** [rules](../rules/README.md#security-scanner-spring) &middot; rule set id: `security-scanner-spring` (plus
 `security-scanner-core`)
 
 ## Installation
@@ -70,7 +70,7 @@ security-scanner-core:
     excludes: ['**/test/**', '**/testFixtures/**']
 ```
 
-All options and their defaults are listed per rule in [rules.md](rules.md).
+All options and their defaults are listed per rule in [rules](../rules/README.md#security-scanner-spring).
 
 ## Notes
 

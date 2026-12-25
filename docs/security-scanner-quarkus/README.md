@@ -24,7 +24,7 @@ The rules know:
   (`@ConfigProperty`, `@ConfigMapping` / `@WithDefault`), `ExceptionMapper` and
   `@ServerExceptionMapper`, Quarkus `Log` and JBoss Logging.
 
-**Rules:** [rules.md](rules.md) &middot; rule set id: `security-scanner-quarkus` (plus
+**Rules:** [rules](../rules/README.md#security-scanner-quarkus) &middot; rule set id: `security-scanner-quarkus` (plus
 `security-scanner-core`)
 
 ## Installation
@@ -60,7 +60,7 @@ security-scanner-core:
     excludes: ['**/test/**', '**/integrationTest/**']
 ```
 
-All options and their defaults are listed per rule in [rules.md](rules.md).
+All options and their defaults are listed per rule in [rules](../rules/README.md#security-scanner-quarkus).
 
 ## Notes
 

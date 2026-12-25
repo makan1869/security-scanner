@@ -4,9 +4,9 @@ One coordinate that gives you all security-scanner rule sets:
 
 | Rule set | Usage | Rules |
 | --- | --- | --- |
-| `security-scanner-core` | [usage](../security-scanner-core/README.md) | [rules](../security-scanner-core/rules.md) |
-| `security-scanner-spring` | [usage](../security-scanner-spring/README.md) | [rules](../security-scanner-spring/rules.md) |
-| `security-scanner-quarkus` | [usage](../security-scanner-quarkus/README.md) | [rules](../security-scanner-quarkus/rules.md) |
+| `security-scanner-core` | [usage](../security-scanner-core/README.md) | [rules](../rules/README.md#security-scanner-core) |
+| `security-scanner-spring` | [usage](../security-scanner-spring/README.md) | [rules](../rules/README.md#security-scanner-spring) |
+| `security-scanner-quarkus` | [usage](../security-scanner-quarkus/README.md) | [rules](../rules/README.md#security-scanner-quarkus) |
 
 It has no code of its own. Use it for codebases that use more than one framework, or when you want
 all rules. In other cases, use the module for your framework. Then your reports do not show

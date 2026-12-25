@@ -192,4 +192,31 @@ class HardcodedSecretTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(0)
   }
+
+  @Test
+  fun `does not report names that describe a secret but do not hold it`() {
+    val code =
+        """
+        const val TOKEN_LIMIT_FINISH_REASON = "max_tokens"
+        const val PASSWORD_MIN_LENGTH = "8"
+        val tokenTtl = "PT1H"
+        val secretCacheSize = "512"
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `ignores a suffix only at the start of a word`() {
+    val code =
+        """
+        const val GCP_CREDENTIALS_SERVICE_ACCOUNT = "c2VydmljZV9hY2NvdW50"
+        val credentialsServiceAccount = "c2VydmljZV9hY2NvdW50"
+        const val TOKEN_COUNT = "5"
+        val maxTokenCount = "5"
+        val tokenTimeout = "30"
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(2)
+  }
 }

@@ -30,7 +30,7 @@ cd security-scanner
 | --- | --- |
 | `./gradlew ktfmtFormat` | Formats all Kotlin code with [ktfmt](https://github.com/facebook/ktfmt) |
 | `./gradlew check` | Does the ktfmt check, runs detekt on the code of the project, runs the tests, and checks the rule docs, for every module |
-| `./gradlew generateRuleDocs` | Makes `docs/<module>/rules.md` again from the rule sources |
+| `./gradlew generateRuleDocs` | Makes the pages in `docs/rules/` again from the rule sources |
 | `./gradlew :security-scanner-spring:test` | Runs the tests of one module |
 | `./gradlew publishToMavenLocal` | Publishes all modules to `~/.m2`, so that you can test them in another project |
 
@@ -141,7 +141,8 @@ one of `accesscontrol` (A01), `misconfiguration` (A02), `supplychain` (A03), `cr
    Add negative tests for code that the rule must not report. This includes the code that the
    rule with the same name in another module reports.
 5. **Make the docs again** with `./gradlew generateRuleDocs`. The KDoc, the examples and the
-   options of the rule become its section in `docs/<module>/rules.md`. If the rule needs usage
+   options of the rule become its section on the page `docs/rules/<Rule>.md`. Rules with the same
+   name in several modules share one page. If the rule needs usage
    notes, update `docs/<module>/README.md`.
 6. Run `./gradlew ktfmtFormat check`.
 
@@ -153,8 +154,8 @@ one of `accesscontrol` (A01), `misconfiguration` (A02), `supplychain` (A03), `cr
   (`allRules = true`, and the `ruleauthors` and `libraries` rule sets). Fix the findings in the
   code. `config/detekt/detekt.yml` lists each change from the defaults with a reason. A new change
   also needs a reason.
-- **Docs:** `docs/<module>/rules.md` is a generated file. If it is not current, `./gradlew check`
-  fails. Edit the KDoc of the rule and do not edit the file.
+- **Docs:** `docs/rules/` holds generated files. If they are not current, `./gradlew check`
+  fails. Run `./gradlew generateRuleDocs` to fix this. Edit the KDoc of the rule and do not edit the file.
 
 ## Pull requests
 

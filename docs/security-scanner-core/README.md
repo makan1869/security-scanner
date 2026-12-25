@@ -18,7 +18,7 @@ They do not know application frameworks:
 - Logs of sensitive data and of whole requests, and security exceptions that the code ignores.
 - Gradle Kotlin DSL build scripts: insecure repositories, remote scripts and dynamic versions.
 
-**Rules:** [rules.md](rules.md) &middot; rule set id: `security-scanner-core`
+**Rules:** [rules](../rules/README.md#security-scanner-core) &middot; rule set id: `security-scanner-core`
 
 ## Installation
 
@@ -57,7 +57,7 @@ security-scanner-core:
     active: false
 ```
 
-All options and their defaults are listed per rule in [rules.md](rules.md).
+All options and their defaults are listed per rule in [rules](../rules/README.md#security-scanner-core).
 
 ## Scanning build scripts
 

@@ -12,6 +12,8 @@ private val libs = the<VersionCatalogsExtension>().named("libs")
 
 private fun library(alias: String) = libs.findLibrary(alias).get()
 
+private fun version(alias: String) = libs.findVersion(alias).get().requiredVersion
+
 java {
   sourceCompatibility = JavaVersion.VERSION_17
   targetCompatibility = JavaVersion.VERSION_17
@@ -43,6 +45,22 @@ detekt {
   buildUponDefaultConfig = true
   allRules = true
   config.setFrom(rootProject.layout.projectDirectory.file("config/detekt/detekt.yml"))
+}
+
+// Detekt, ktfmt and the Kotlin plugin bring transitive versions with known vulnerabilities. No
+// release of these tools fixes them, so all configurations use the patched versions.
+configurations.configureEach {
+  resolutionStrategy.eachDependency {
+    when {
+      requested.group == "org.bouncycastle" -> useVersion(version("bouncycastle"))
+      requested.group == "io.opentelemetry" -> useVersion(version("opentelemetry"))
+      requested.group == "com.google.guava" && requested.name == "guava" ->
+          useVersion(version("guava"))
+      // The project moved to at.yawk.lz4. Maven Central relocates org.lz4:lz4-java to it.
+      requested.group == "org.lz4" && requested.name == "lz4-java" ->
+          useTarget("at.yawk.lz4:lz4-java:${version("lz4")}")
+    }
+  }
 }
 
 tasks.named("check") { dependsOn(tasks.named("ktfmtCheck")) }

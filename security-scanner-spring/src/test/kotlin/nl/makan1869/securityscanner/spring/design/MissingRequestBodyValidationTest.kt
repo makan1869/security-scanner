@@ -159,4 +159,22 @@ class MissingRequestBodyValidationTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(6)
   }
+
+  @Test
+  fun `reports an imported type with the name of a nested class`() {
+    val code =
+        """
+        import com.acme.api.Request
+
+        class Helper {
+            data class Request(val x: String)
+        }
+
+        class C {
+            @PostMapping("/a") fun a(@RequestBody r: Request) {}
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
 }

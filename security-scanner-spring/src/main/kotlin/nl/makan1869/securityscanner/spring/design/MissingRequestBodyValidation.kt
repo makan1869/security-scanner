@@ -24,12 +24,12 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * `@Validated`. It also skips parameters of a type that bean validation does not apply to (see
  * `ignoredTypes`).
  *
- * The rule also skips a parameter type that the same file declares as a final class without
- * supertypes and without annotations. Such a type has no constraints, so `@Valid` has no effect.
- * Annotations on functions and on type arguments, for example `List<@NotBlank String>`, also count.
- * A superclass or a subclass can add constraints, so the rule reports open, abstract and sealed
- * classes, interfaces and classes with supertypes. It also reports types that other files declare,
- * because the rule cannot read them.
+ * The rule also skips a parameter type that the same file declares as a top-level final class
+ * without supertypes and without annotations. Such a type has no constraints, so `@Valid` has no
+ * effect. Annotations on functions and on type arguments, for example `List<@NotBlank String>`,
+ * also count. A superclass or a subclass can add constraints, so the rule reports open, abstract
+ * and sealed classes, interfaces and classes with supertypes. It also reports types that other
+ * files declare, because the rule cannot read them.
  *
  * Noncompliant:
  * ```kotlin
@@ -119,7 +119,7 @@ class MissingRequestBodyValidation(config: Config) :
   private fun KtParameter.hasLocalTypeWithoutConstraints(): Boolean {
     val name = simpleTypeName(this)
     val type =
-        containingKtFile.collectDescendantsOfType<KtClass>().singleOrNull {
+        containingKtFile.declarations.filterIsInstance<KtClass>().singleOrNull {
           name != null && it.name == name
         }
     return type != null &&

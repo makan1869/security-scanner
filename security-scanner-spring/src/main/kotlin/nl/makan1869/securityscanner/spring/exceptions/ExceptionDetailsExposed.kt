@@ -11,6 +11,7 @@ import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.argumentExpressions
 import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.hasAnnotation
+import nl.makan1869.securityscanner.psi.importsAny
 import nl.makan1869.securityscanner.psi.isAccessOn
 import nl.makan1869.securityscanner.psi.isCallOn
 import nl.makan1869.securityscanner.psi.isLoggerCall
@@ -52,8 +53,13 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * The rule does not report the message of a specific caught exception in a
  * `ResponseStatusException` or a `ProblemDetail` with a 4xx status. Applications use this pattern
  * to send validation errors, for example from `require(..)` or from their own exception classes.
- * The rule still reports the message of a broad exception, for example `Exception`, `IOException`
- * or `SQLException`.
+ * Only `message` and `localizedMessage` are exempt. The exception itself and `toString()` show
+ * class names, so the rule reports them.
+ *
+ * The rule still reports the message of an exception that can contain internal data. Examples are
+ * broad types (`Exception`, `RuntimeException`), I/O and file exceptions, JDBC, JPA and Spring data
+ * access exceptions, and JSON, XML and HTTP message exceptions. A `when` entry with an `!is`
+ * condition is not specific.
  *
  * Noncompliant:
  * ```kotlin
@@ -198,7 +204,7 @@ class ExceptionDetailsExposed(config: Config) :
         "The code exposes the stack trace. Log the exception with a logger instead of printing it."
     val EXCEPTION_SUFFIXES = listOf("Exception", "Throwable", "Error")
     val EXPOSING_SELECTORS =
-        setOf("message", "localizedMessage", "stackTrace", "stackTraceToString", "toString")
+        MESSAGE_SELECTORS + setOf("stackTrace", "stackTraceToString", "toString")
     val STACK_TRACE_SELECTORS = setOf("stackTrace", "stackTraceToString")
     val RESPONSE_CALLS =
         setOf(
@@ -237,36 +243,98 @@ private val CLIENT_ERROR_STATUSES =
     )
 
 // Exceptions with messages that can contain file paths, queries, class names or the body of a
-// remote response.
+// remote response. A type is broad if its name is in BROAD_EXCEPTIONS, ends with one of
+// BROAD_EXCEPTION_SUFFIXES or contains one of BROAD_EXCEPTION_PARTS.
 private val BROAD_EXCEPTIONS =
     setOf(
         "Exception",
         "Throwable",
-        "Error",
         "RuntimeException",
         "NullPointerException",
         "ClassCastException",
         "UnsupportedOperationException",
-        "PersistenceException",
+        "ArithmeticException",
+        "ConcurrentModificationException",
+        "NoSuchElementException",
+        "ClassNotFoundException",
+        "NoSuchMethodException",
+        "NoSuchFieldException",
+        "IllegalAccessException",
+        "InvocationTargetException",
+        "ReflectiveOperationException",
+        "FileAlreadyExistsException",
+        "DirectoryNotEmptyException",
+        "NotDirectoryException",
+        "InvalidPathException",
+        "FileSystemLoopException",
+        "AtomicMoveNotSupportedException",
+        "MalformedURLException",
+        "URISyntaxException",
+        "UnknownHostException",
         "RestClientException",
         "WebClientException",
+        "OptimisticLockingFailureException",
+        "PessimisticLockingFailureException",
+        "CannotAcquireLockException",
+        "QueryTimeoutException",
+        "TransactionSystemException",
+        "UnexpectedRollbackException",
+        "ConversionFailedException",
+        "ConversionNotSupportedException",
+        "SAXException",
+        "ParserConfigurationException",
+        "TransformerException",
+        "XMLStreamException",
     )
 private val BROAD_EXCEPTION_SUFFIXES =
     listOf(
+        "Error",
         "IOException",
         "FileNotFoundException",
         "FileSystemException",
         "NoSuchFileException",
-        "SQLException",
-        "DataAccessException",
-        "JsonProcessingException",
-        "JsonMappingException",
-        "JsonParseException",
+        "EOFException",
+        "ZipException",
+        "SocketException",
+        "SocketTimeoutException",
+        "SSLException",
+        "IndexOutOfBoundsException",
+        "TypeMismatchException",
         "ClientErrorException",
         "ServerErrorException",
         "ResponseException",
         "StatusCodeException",
     )
+private val BROAD_EXCEPTION_PARTS =
+    listOf(
+        "Sql",
+        "SQL",
+        "Jdbc",
+        "JDBC",
+        "Jpa",
+        "Hibernate",
+        "Persistence",
+        "DataAccess",
+        "DataIntegrity",
+        "DuplicateKey",
+        "Json",
+        "Jackson",
+        "HttpMessage",
+    )
+
+// Names that belong to a broad and to a specific exception. The type is specific only if the file
+// imports it from one of these classes.
+private val AMBIGUOUS_EXCEPTIONS =
+    mapOf(
+        "ConstraintViolationException" to
+            listOf(
+                "jakarta.validation.ConstraintViolationException",
+                "javax.validation.ConstraintViolationException",
+            ),
+        "AccessDeniedException" to
+            listOf("org.springframework.security.access.AccessDeniedException"),
+    )
+private val MESSAGE_SELECTORS = setOf("message", "localizedMessage")
 
 // The expression is an argument of a ResponseStatusException or ProblemDetail with a 4xx
 // status, for example HttpStatus.CONFLICT.
@@ -279,10 +347,13 @@ private fun KtCallExpression.hasClientErrorStatus(): Boolean {
   return code in CLIENT_ERROR_CODES || status.text.substringAfterLast('.') in CLIENT_ERROR_STATUSES
 }
 
-// The exposed exception is a catch parameter, and its caught types are all specific. In
-// `catch (e: Exception) { when (e) { is A, is B -> ... } }`, the caught types are A and B.
+// The expression is `e.message` or `e.localizedMessage` of a catch parameter `e`, and the caught
+// types are all specific. In `catch (e: Exception) { when (e) { is A, is B -> ... } }`, the caught
+// types are A and B.
 private fun KtExpression.isSpecificCaughtException(): Boolean {
-  val variable = exposedVariable() ?: return false
+  val access = this as? KtQualifiedExpression
+  val variable = (access?.receiverExpression as? KtNameReferenceExpression)?.getReferencedName()
+  if (variable == null || access.selectorName !in MESSAGE_SELECTORS) return false
   val catchType =
       parents
           .filterIsInstance<KtCatchClause>()
@@ -292,27 +363,28 @@ private fun KtExpression.isSpecificCaughtException(): Boolean {
           ?.text
           ?.simpleTypeName()
   val types = whenTypes(variable).takeIf { catchType != null } ?: listOfNotNull(catchType)
-  return types.isNotEmpty() && types.none { it.isBroadException() }
+  return types.isNotEmpty() && types.none { isBroadException(it) }
 }
 
-private fun KtExpression.exposedVariable(): String? =
-    when (this) {
-      is KtNameReferenceExpression -> getReferencedName()
-      is KtQualifiedExpression ->
-          (receiverExpression as? KtNameReferenceExpression)?.getReferencedName()
-      else -> null
-    }
-
-// The types of the `is` conditions of the enclosing `when (variable)` entry, or `null`.
+// The types of the `is` conditions of the enclosing `when (variable)` entry, or `null`. An entry
+// with an `!is` condition also matches other types, so it gives `null`.
 private fun KtExpression.whenTypes(variable: String): List<String>? =
     parents
         .filterIsInstance<KtWhenEntry>()
         .firstOrNull { (it.parent as? KtWhenExpression)?.subjectExpression?.text == variable }
         ?.takeIf { entry ->
-          !entry.isElse && entry.conditions.all { it is KtWhenConditionIsPattern }
+          !entry.isElse && entry.conditions.all { it is KtWhenConditionIsPattern && !it.isNegated }
         }
         ?.conditions
         ?.mapNotNull { (it as KtWhenConditionIsPattern).typeReference?.text?.simpleTypeName() }
 
-private fun String.isBroadException(): Boolean =
-    this in BROAD_EXCEPTIONS || BROAD_EXCEPTION_SUFFIXES.any { endsWith(it) }
+private fun KtExpression.isBroadException(type: String): Boolean {
+  val specificImports = AMBIGUOUS_EXCEPTIONS[type]
+  return if (specificImports != null) {
+    !importsAny(*specificImports.toTypedArray())
+  } else {
+    type in BROAD_EXCEPTIONS ||
+        BROAD_EXCEPTION_SUFFIXES.any { type.endsWith(it) } ||
+        BROAD_EXCEPTION_PARTS.any { it in type }
+  }
+}

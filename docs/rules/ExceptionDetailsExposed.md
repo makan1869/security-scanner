@@ -19,7 +19,9 @@ Reports exception internals that the code sends to clients. Examples are the mes
 
 The rule applies to `@ExceptionHandler` functions, `@ControllerAdvice` / `@RestControllerAdvice` classes and request handlers. Messages and stack traces reveal class names, queries and file paths that help an attacker. Send a generic message. Log the details instead.
 
-The rule does not report the message of a specific caught exception in a `ResponseStatusException` or a `ProblemDetail` with a 4xx status. Applications use this pattern to send validation errors, for example from `require(..)` or from their own exception classes. The rule still reports the message of a broad exception, for example `Exception`, `IOException` or `SQLException`.
+The rule does not report the message of a specific caught exception in a `ResponseStatusException` or a `ProblemDetail` with a 4xx status. Applications use this pattern to send validation errors, for example from `require(..)` or from their own exception classes. Only `message` and `localizedMessage` are exempt. The exception itself and `toString()` show class names, so the rule reports them.
+
+The rule still reports the message of an exception that can contain internal data. Examples are broad types (`Exception`, `RuntimeException`), I/O and file exceptions, JDBC, JPA and Spring data access exceptions, and JSON, XML and HTTP message exceptions. A `when` entry with an `!is` condition is not specific.
 
 **Noncompliant**
 

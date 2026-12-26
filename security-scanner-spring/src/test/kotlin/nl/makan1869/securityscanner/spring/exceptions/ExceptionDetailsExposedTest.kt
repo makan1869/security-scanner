@@ -260,4 +260,81 @@ class ExceptionDetailsExposedTest {
         )
         .hasSize(1)
   }
+
+  @Test
+  fun `reports a when branch with a negated is condition`() {
+    val body =
+        """
+        when (e) {
+            !is DuplicateNameException -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
+            else -> throw ResponseStatusException(HttpStatus.CONFLICT)
+        }
+        """
+            .trimIndent()
+    assertThat(lintCatch("Exception", body)).hasSize(1)
+  }
+
+  @Test
+  fun `reports data access, file and message exceptions with a client error status`() {
+    val caught =
+        listOf(
+            "DataIntegrityViolationException",
+            "DuplicateKeyException",
+            "JpaSystemException",
+            "OptimisticLockingFailureException",
+            "BadSqlGrammarException",
+            "HttpMessageNotReadableException",
+            "MethodArgumentTypeMismatchException",
+            "FileAlreadyExistsException",
+            "DirectoryNotEmptyException",
+            "AccessDeniedException",
+            "ConstraintViolationException",
+            "UnknownHostException",
+            "StackOverflowError",
+        )
+    caught.forEach {
+      assertThat(lintCatch(it, "throw ResponseStatusException(HttpStatus.CONFLICT, e.message)"))
+          .describedAs(it)
+          .hasSize(1)
+    }
+  }
+
+  @Test
+  fun `does not report validation and access exceptions that the file imports`() {
+    val code =
+        """
+        import jakarta.validation.ConstraintViolationException
+        import org.springframework.security.access.AccessDeniedException
+
+        @RestController
+        class C {
+            @PostMapping("/x")
+            fun create(): Any {
+                try {
+                    service.run()
+                } catch (e: ConstraintViolationException) {
+                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
+                } catch (e: AccessDeniedException) {
+                    throw ResponseStatusException(HttpStatus.FORBIDDEN, e.localizedMessage)
+                }
+                return "ok"
+            }
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports the exception itself or its string with a client error status`() {
+    val bodies =
+        listOf(
+            "throw ResponseStatusException(HttpStatus.BAD_REQUEST, \"${'$'}e\")",
+            "throw ResponseStatusException(HttpStatus.BAD_REQUEST, \"Failed: ${'$'}{e}\")",
+            "throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.toString())",
+        )
+    bodies.forEach {
+      assertThat(lintCatch("DuplicateNameException", it)).describedAs(it).hasSize(1)
+    }
+  }
 }

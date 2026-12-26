@@ -219,4 +219,32 @@ class HardcodedSecretTest {
             .trimIndent()
     assertThat(count(code)).isEqualTo(2)
   }
+
+  @Test
+  fun `does not report a value that spells its own name`() {
+    val code =
+        """
+        object KoboHeaders {
+            const val X_KOBO_SYNCTOKEN = "x-kobo-synctoken"
+        }
+        object SecuritySchemes {
+            const val API_KEY = "apiKey"
+        }
+        val sessionToken = "session_token"
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `reports a value that only resembles its name`() {
+    val code =
+        """
+        const val API_KEY = "apiKey123"
+        val password = "password1"
+        val dbPassword = "password"
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(3)
+  }
 }

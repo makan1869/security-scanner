@@ -21,6 +21,8 @@ Reports secrets that the source code contains. The rule examines these items:
 
 The message never contains the secret value. Read the OWASP Secrets Management Cheat Sheet. Load secrets from the environment or from a secret store. The Spring rule of the same name covers `@Value` defaults and `.password()` builders.
 
+The rule does not report a constant with a SCREAMING_CASE name and a value that spells this name as a header name (`X-...`) or in camelCase. Such a constant holds the name of a header or a key, for example `X_AUTH_TOKEN = "X-Auth-Token"`. The comparison ignores case and the separators `-`, `_`, `.` and space. The rule still reports `val password = "password"` and `const val JWT_SECRET = "jwt-secret"`, because these are weak default secrets.
+
 **Noncompliant**
 
 ```kotlin
@@ -35,6 +37,7 @@ val algorithm = Algorithm.HMAC256("my-secret")
 ```kotlin
 val apiKey = System.getenv("API_KEY")
 const val PASSWORD_PARAM = "password"
+const val X_AUTH_TOKEN = "X-Auth-Token"
 val algorithm = Algorithm.HMAC256(System.getenv("JWT_SECRET"))
 ```
 

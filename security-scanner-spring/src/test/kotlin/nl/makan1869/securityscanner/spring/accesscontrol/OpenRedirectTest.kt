@@ -263,4 +263,110 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `does not report input that only expands a fixed host template`() {
+    val code =
+        """
+        class C(private val proxy: KoboProxy) {
+            @GetMapping("/covers/{id}/{width}")
+            fun cover(@PathVariable id: String, @PathVariable width: String?) =
+                ResponseEntity.status(HttpStatus.TEMPORARY_REDIRECT)
+                    .location(UriComponentsBuilder.fromUriString(proxy.imageHostUrl).buildAndExpand(id, width).toUri())
+                    .build<Unit>()
+
+            @GetMapping("/images/{id}")
+            fun image(@PathVariable id: String, response: HttpServletResponse) =
+                response.sendRedirect(
+                    UriComponentsBuilder.fromHttpUrl("https://cdn.example.com/images/{id}").build().expand(id).toUriString(),
+                )
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports templates that come from input or put input in the host`() {
+    val code =
+        """
+        @GetMapping("/a")
+        fun a(@RequestParam url: String, @RequestParam id: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString(url).buildAndExpand(id).toUri()).build<Void>()
+
+        @GetMapping("/b")
+        fun b(@RequestParam host: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://{host}/x").buildAndExpand(host).toUri()).build<Void>()
+
+        @GetMapping("/c")
+        fun c(@RequestParam path: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromPath("/{p}").buildAndExpand(path).toUri()).build<Void>()
+
+        @GetMapping("/d")
+        fun d(@RequestParam next: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://a.example.com/{id}").path(next).buildAndExpand("1").toUri()).build<Void>()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(4)
+  }
+
+  @Test
+  fun `does not report a fixed host expansion in a local value or a redirect string`() {
+    val code =
+        """
+        @GetMapping("/a/{id}")
+        fun a(@PathVariable id: String, response: HttpServletResponse) {
+            val uri = UriComponentsBuilder.fromUriString("https://cdn.example.com/{id}").buildAndExpand(id).toUri()
+            response.sendRedirect(uri.toString())
+        }
+
+        @GetMapping("/b/{id}")
+        fun b(@PathVariable id: String) =
+            "redirect:" + UriComponentsBuilder.fromUriString("https://cdn.example.com/{id}").buildAndExpand(id).toUriString()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports an expansion after a call that changes the host`() {
+    val code =
+        """
+        @GetMapping("/a")
+        fun a(@RequestParam id: String, @RequestParam h: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://a.example.com/{id}").host("{h}").buildAndExpand(id, h).toUri()).build<Void>()
+
+        @GetMapping("/b")
+        fun b(@RequestParam id: String, @RequestParam u: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://a.example.com/{id}").uri(URI.create("https://{u}")).buildAndExpand(id, u).toUri()).build<Void>()
+
+        @GetMapping("/c")
+        fun c(@RequestParam id: String, response: HttpServletResponse) {
+            val uri = UriComponentsBuilder.fromUriString("https://a.example.com/{id}").scheme("{s}").buildAndExpand(id).toUriString()
+            response.sendRedirect(uri)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
+
+  @Test
+  fun `reports an expansion that fills the user info, the port or an interpolated host`() {
+    val code =
+        """
+        @GetMapping("/a")
+        fun a(@RequestParam u: String, response: HttpServletResponse) =
+            response.sendRedirect(UriComponentsBuilder.fromUriString("https://a.example.com/").userInfo("{u}").buildAndExpand(u).toUriString())
+
+        @GetMapping("/b")
+        fun b(@RequestParam p: String, response: HttpServletResponse) =
+            response.sendRedirect(UriComponentsBuilder.fromUriString("https://a.example.com/").port("{p}").buildAndExpand(p).toUriString())
+
+        @GetMapping("/c")
+        fun c(@RequestParam host: String, response: HttpServletResponse) =
+            response.sendRedirect(UriComponentsBuilder.fromUriString("${'$'}scheme://{host}/x").buildAndExpand(host).toUriString())
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
 }

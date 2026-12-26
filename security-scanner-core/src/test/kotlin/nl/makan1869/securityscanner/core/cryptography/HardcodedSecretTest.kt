@@ -219,4 +219,58 @@ class HardcodedSecretTest {
             .trimIndent()
     assertThat(count(code)).isEqualTo(2)
   }
+
+  @Test
+  fun `does not report a value that spells its own name`() {
+    val code =
+        """
+        object KoboHeaders {
+            const val X_KOBO_SYNCTOKEN = "x-kobo-synctoken"
+        }
+        object SecuritySchemes {
+            const val API_KEY = "apiKey"
+        }
+        const val SESSION_TOKEN = "sessionToken"
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `reports a value that only resembles its name`() {
+    val code =
+        """
+        const val API_KEY = "apiKey123"
+        val password = "password1"
+        val dbPassword = "password"
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(3)
+  }
+
+  @Test
+  fun `reports weak default secrets that equal their name`() {
+    val code =
+        """
+        val secret = "secret"
+        val password = "password"
+        val jwtSecret = "jwt-secret"
+        fun connect(password: String = "password") = Unit
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(4)
+  }
+
+  @Test
+  fun `reports weak default secrets in constants that equal their name`() {
+    val code =
+        """
+        const val JWT_SECRET = "jwt-secret"
+        const val DEFAULT_PASSWORD = "default_password"
+        const val ADMIN_PASSWORD = "admin-password"
+        const val PASSWORD = "password"
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(4)
+  }
 }

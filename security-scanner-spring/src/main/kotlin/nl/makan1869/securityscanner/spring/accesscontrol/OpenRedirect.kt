@@ -1,5 +1,6 @@
 package nl.makan1869.securityscanner.spring.accesscontrol
 
+import com.intellij.psi.PsiElement
 import dev.detekt.api.Config
 import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
@@ -30,6 +31,12 @@ private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader
  * - `RedirectView`, `sendRedirect` and the `Location` header.
  * - `getRequestDispatcher(..)`, when the code calls `forward` or `include` on the result.
  *
+ * The rule does not report user input that only fills the variables of a URI template with a fixed
+ * host. An example is `UriComponentsBuilder.fromUriString(base).buildAndExpand(id)`. The template
+ * must not be user input. If it is a literal, its host must not contain a template variable. No
+ * call between the template and the expansion may change the host, for example `host(..)`. This
+ * also applies to a local value and to a `redirect:` string that contain the expansion.
+ *
  * Noncompliant:
  * ```kotlin
  * @GetMapping("/login")
@@ -50,6 +57,16 @@ private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader
  * ```kotlin
  * @GetMapping("/login")
  * fun login() = "redirect:/home"
+ *
+ * @GetMapping("/covers/{id}")
+ * fun cover(@PathVariable id: String) =
+ *     ResponseEntity.status(HttpStatus.FOUND)
+ *         .location(
+ *             UriComponentsBuilder.fromUriString("https://cdn.example.com/{id}.jpg")
+ *                 .buildAndExpand(id)
+ *                 .toUri(),
+ *         )
+ *         .build<Unit>()
  * ```
  */
 class OpenRedirect(config: Config) :
@@ -66,7 +83,7 @@ class OpenRedirect(config: Config) :
     super.visitBinaryExpression(expression)
     when {
       expression.operationToken == KtTokens.PLUS && expression.startsWithRedirectPrefix() ->
-          if (expression.handlerUserInput()?.isTainted(expression) == true) {
+          if (expression.redirectInput()?.isTainted(expression) == true) {
             reportRedirect(expression)
           }
       expression.operationToken == KtTokens.EQ -> checkLocationAssignment(expression)
@@ -75,7 +92,7 @@ class OpenRedirect(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    val userInput = expression.handlerUserInput() ?: return
+    val userInput = expression.redirectInput() ?: return
     val tainted =
         when (expression.calleeName) {
           in REDIRECT_CALLS -> expression.argument(0)?.let { userInput.isTainted(it) } == true
@@ -102,11 +119,11 @@ class OpenRedirect(config: Config) :
   }
 
   private fun KtExpression.isTainted(value: KtExpression): Boolean =
-      handlerUserInput()?.isTainted(value) == true
+      redirectInput()?.isTainted(value) == true
 
   private fun KtStringTemplateExpression.isTaintedRedirectPrefix(): Boolean =
       entries.firstOrNull()?.text?.startsWithPrefix() == true &&
-          handlerUserInput()?.isTainted(this) == true
+          redirectInput()?.isTainted(this) == true
 
   private fun KtBinaryExpression.startsWithRedirectPrefix(): Boolean {
     if (parent is KtBinaryExpression && (parent as KtBinaryExpression).isPlus()) return false
@@ -139,3 +156,6 @@ class OpenRedirect(config: Config) :
     )
   }
 }
+
+private fun PsiElement.redirectInput(): UserInput? =
+    handlerUserInput(ignoresFixedHostExpansion = true)

@@ -89,4 +89,92 @@ class MissingRequestBodyValidationTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `does not report a type from the same file without annotations`() {
+    val code =
+        """
+        data class ScanRequestDto(val path: String)
+
+        class TransientBooksController {
+            @PostMapping("/scan")
+            fun scan(@RequestBody request: ScanRequestDto) = service.scan(request.path)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports a type from the same file with annotations`() {
+    val code =
+        """
+        data class SignupDto(@field:NotBlank val email: String)
+
+        data class AddressDto(val street: String) {
+            @get:Size(max = 10) val zip: String = ""
+        }
+
+        @PasswordsMatch
+        data class PasswordDto(val password: String, val confirmation: String)
+
+        class C {
+            @PostMapping("/a") fun a(@RequestBody dto: SignupDto) {}
+            @PostMapping("/b") fun b(@RequestBody dto: AddressDto) {}
+            @PostMapping("/c") fun c(@RequestBody dto: PasswordDto) {}
+            @PostMapping("/d") fun d(@RequestBody dto: Mono<SignupDto>) {}
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(4)
+  }
+
+  @Test
+  fun `reports a type from the same file that can get constraints in other ways`() {
+    val code =
+        """
+        abstract class BaseDto {
+            @field:NotBlank val owner: String = ""
+        }
+        data class InheritedDto(val name: String) : BaseDto()
+
+        sealed class Request
+        open class OpenDto(val name: String)
+        interface Command
+
+        class CheckedDto(val start: Int, val end: Int) {
+            @AssertTrue fun isOrdered() = start <= end
+        }
+        data class TagsDto(val tags: List<@NotBlank String>)
+
+        class C {
+            @PostMapping("/a") fun a(@RequestBody dto: InheritedDto) {}
+            @PostMapping("/b") fun b(@RequestBody dto: Request) {}
+            @PostMapping("/c") fun c(@RequestBody dto: OpenDto) {}
+            @PostMapping("/d") fun d(@RequestBody dto: Command) {}
+            @PostMapping("/e") fun e(@RequestBody dto: CheckedDto) {}
+            @PostMapping("/f") fun f(@RequestBody dto: TagsDto) {}
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(6)
+  }
+
+  @Test
+  fun `reports an imported type with the name of a nested class`() {
+    val code =
+        """
+        import com.acme.api.Request
+
+        class Helper {
+            data class Request(val x: String)
+        }
+
+        class C {
+            @PostMapping("/a") fun a(@RequestBody r: Request) {}
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(1)
+  }
 }

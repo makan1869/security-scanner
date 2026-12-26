@@ -263,4 +263,50 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `does not report input that only expands a fixed host template`() {
+    val code =
+        """
+        class C(private val proxy: KoboProxy) {
+            @GetMapping("/covers/{id}/{width}")
+            fun cover(@PathVariable id: String, @PathVariable width: String?) =
+                ResponseEntity.status(HttpStatus.TEMPORARY_REDIRECT)
+                    .location(UriComponentsBuilder.fromUriString(proxy.imageHostUrl).buildAndExpand(id, width).toUri())
+                    .build<Unit>()
+
+            @GetMapping("/images/{id}")
+            fun image(@PathVariable id: String, response: HttpServletResponse) =
+                response.sendRedirect(
+                    UriComponentsBuilder.fromHttpUrl("https://cdn.example.com/images/{id}").build().expand(id).toUriString(),
+                )
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports templates that come from input or put input in the host`() {
+    val code =
+        """
+        @GetMapping("/a")
+        fun a(@RequestParam url: String, @RequestParam id: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString(url).buildAndExpand(id).toUri()).build<Void>()
+
+        @GetMapping("/b")
+        fun b(@RequestParam host: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://{host}/x").buildAndExpand(host).toUri()).build<Void>()
+
+        @GetMapping("/c")
+        fun c(@RequestParam path: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromPath("/{p}").buildAndExpand(path).toUri()).build<Void>()
+
+        @GetMapping("/d")
+        fun d(@RequestParam next: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://a.example.com/{id}").path(next).buildAndExpand("1").toUri()).build<Void>()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(4)
+  }
 }

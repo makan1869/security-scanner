@@ -1,10 +1,13 @@
 package nl.makan1869.securityscanner.spring.accesscontrol
 
+import com.intellij.psi.PsiElement
 import dev.detekt.api.Config
 import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.calleeName
+import nl.makan1869.securityscanner.psi.constantStringValue
+import nl.makan1869.securityscanner.psi.receiverExpression
 import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -17,6 +20,9 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 private val REDIRECT_CALLS = setOf("RedirectView", "sendRedirect", "location", "setLocation")
 private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader")
+private val EXPAND_CALLS = setOf("buildAndExpand", "expand")
+private val ABSOLUTE_BUILDER_FACTORIES = setOf("fromUriString", "fromHttpUrl", "fromUri")
+private val FIXED_HOST_TEMPLATE = Regex("""^https?://[^/{}]+(/.*)?$""")
 
 /**
  * Reports redirects and forwards inside a Spring request handler whose target comes from user
@@ -29,6 +35,10 @@ private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader
  * - The `redirect:` and `forward:` view prefixes (also in `ModelAndView`).
  * - `RedirectView`, `sendRedirect` and the `Location` header.
  * - `getRequestDispatcher(..)`, when the code calls `forward` or `include` on the result.
+ *
+ * The rule does not report user input that only fills the variables of a URI template with a fixed
+ * host. An example is `UriComponentsBuilder.fromUriString(base).buildAndExpand(id)`. The template
+ * must not be user input. If it is a literal, its host must not contain a template variable.
  *
  * Noncompliant:
  * ```kotlin
@@ -50,6 +60,16 @@ private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader
  * ```kotlin
  * @GetMapping("/login")
  * fun login() = "redirect:/home"
+ *
+ * @GetMapping("/covers/{id}")
+ * fun cover(@PathVariable id: String) =
+ *     ResponseEntity.status(HttpStatus.FOUND)
+ *         .location(
+ *             UriComponentsBuilder.fromUriString("https://cdn.example.com/{id}.jpg")
+ *                 .buildAndExpand(id)
+ *                 .toUri(),
+ *         )
+ *         .build<Unit>()
  * ```
  */
 class OpenRedirect(config: Config) :
@@ -78,13 +98,13 @@ class OpenRedirect(config: Config) :
     val userInput = expression.handlerUserInput() ?: return
     val tainted =
         when (expression.calleeName) {
-          in REDIRECT_CALLS -> expression.argument(0)?.let { userInput.isTainted(it) } == true
+          in REDIRECT_CALLS -> expression.argument(0)?.let { userInput.reachesTarget(it) } == true
           "getRequestDispatcher" ->
               expression.argument(0)?.let { userInput.isTainted(it) } == true &&
                   expression.isDispatched()
           in HEADER_CALLS ->
               expression.argument(0)?.isLocationHeader() == true &&
-                  expression.argument(1)?.let { userInput.isTainted(it) } == true
+                  expression.argument(1)?.let { userInput.reachesTarget(it) } == true
           else -> false
         }
     if (tainted) reportRedirect(expression)
@@ -96,7 +116,11 @@ class OpenRedirect(config: Config) :
         (target as? KtNameReferenceExpression)?.getReferencedName()
             ?: (target as? KtDotQualifiedExpression)?.selectorName
     val value = expression.right
-    if (name == "location" && value != null && expression.isTainted(value)) {
+    if (
+        name == "location" &&
+            value != null &&
+            expression.handlerUserInput()?.reachesTarget(value) == true
+    ) {
       reportRedirect(expression)
     }
   }
@@ -138,4 +162,27 @@ class OpenRedirect(config: Config) :
             "relative path. Alternatively, validate the target against an allow-list.",
     )
   }
+}
+
+// User input that reaches the redirect target. Input that only expands a fixed-host template does
+// not count.
+private fun UserInput.reachesTarget(element: PsiElement): Boolean =
+    when {
+      !isTainted(element) -> false
+      element is KtCallExpression && element.isFixedHostExpansion() -> false
+      element is KtNameReferenceExpression -> true
+      else -> element.children.none { isTainted(it) } || element.children.any { reachesTarget(it) }
+    }
+
+private fun KtCallExpression.isFixedHostExpansion(): Boolean {
+  if (calleeName !in EXPAND_CALLS) return false
+  val factory =
+      generateSequence((parent as? KtDotQualifiedExpression)?.receiverExpression) {
+            (it as? KtDotQualifiedExpression)?.receiverExpression
+          }
+          .mapNotNull { (it as? KtDotQualifiedExpression)?.selectorExpression as? KtCallExpression }
+          .firstOrNull { it.calleeName in ABSOLUTE_BUILDER_FACTORIES }
+  val template = factory?.argument(0)
+  val literal = template?.constantStringValue()
+  return template != null && (literal == null || FIXED_HOST_TEMPLATE.matches(literal))
 }

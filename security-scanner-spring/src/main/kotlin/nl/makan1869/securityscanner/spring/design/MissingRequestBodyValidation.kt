@@ -8,6 +8,9 @@ import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.hasAnnotation
 import nl.makan1869.securityscanner.psi.simpleTypeName
 import nl.makan1869.securityscanner.spring.REQUEST_MAPPING_ANNOTATIONS
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
+import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
@@ -21,9 +24,12 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * `@Validated`. It also skips parameters of a type that bean validation does not apply to (see
  * `ignoredTypes`).
  *
- * The rule also skips a parameter type that the same file declares without annotations on the class
- * and on its properties. Such a type has no constraints, so `@Valid` has no effect. The rule cannot
- * read types that other files declare. It still reports them.
+ * The rule also skips a parameter type that the same file declares as a final class without
+ * supertypes and without annotations. Such a type has no constraints, so `@Valid` has no effect.
+ * Annotations on functions and on type arguments, for example `List<@NotBlank String>`, also count.
+ * A superclass or a subclass can add constraints, so the rule reports open, abstract and sealed
+ * classes, interfaces and classes with supertypes. It also reports types that other files declare,
+ * because the rule cannot read them.
  *
  * Noncompliant:
  * ```kotlin
@@ -113,14 +119,16 @@ class MissingRequestBodyValidation(config: Config) :
   private fun KtParameter.hasLocalTypeWithoutConstraints(): Boolean {
     val name = simpleTypeName(this)
     val type =
-        containingKtFile.collectDescendantsOfType<KtClassOrObject>().singleOrNull {
+        containingKtFile.collectDescendantsOfType<KtClass>().singleOrNull {
           name != null && it.name == name
         }
-    val members = type?.let { it.primaryConstructorParameters + it.body?.properties.orEmpty() }
     return type != null &&
-        type.annotationEntries.isEmpty() &&
-        members.orEmpty().all { it.annotationEntries.isEmpty() }
+        type.isFinalWithoutSupertypes() &&
+        type.collectDescendantsOfType<KtAnnotationEntry>().isEmpty()
   }
+
+  private fun KtClass.isFinalWithoutSupertypes(): Boolean =
+      !isInterface() && superTypeListEntries.isEmpty() && NON_FINAL_MODIFIERS.none(::hasModifier)
 
   private fun simpleTypeName(parameter: KtParameter): String? =
       parameter.typeReference
@@ -129,4 +137,9 @@ class MissingRequestBodyValidation(config: Config) :
           ?.substringAfterLast('.')
           ?.removeSuffix("?")
           ?.trim()
+
+  private companion object {
+    val NON_FINAL_MODIFIERS =
+        listOf(KtTokens.OPEN_KEYWORD, KtTokens.ABSTRACT_KEYWORD, KtTokens.SEALED_KEYWORD)
+  }
 }

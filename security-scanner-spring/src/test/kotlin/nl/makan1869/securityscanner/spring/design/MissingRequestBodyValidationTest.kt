@@ -128,4 +128,35 @@ class MissingRequestBodyValidationTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(4)
   }
+
+  @Test
+  fun `reports a type from the same file that can get constraints in other ways`() {
+    val code =
+        """
+        abstract class BaseDto {
+            @field:NotBlank val owner: String = ""
+        }
+        data class InheritedDto(val name: String) : BaseDto()
+
+        sealed class Request
+        open class OpenDto(val name: String)
+        interface Command
+
+        class CheckedDto(val start: Int, val end: Int) {
+            @AssertTrue fun isOrdered() = start <= end
+        }
+        data class TagsDto(val tags: List<@NotBlank String>)
+
+        class C {
+            @PostMapping("/a") fun a(@RequestBody dto: InheritedDto) {}
+            @PostMapping("/b") fun b(@RequestBody dto: Request) {}
+            @PostMapping("/c") fun c(@RequestBody dto: OpenDto) {}
+            @PostMapping("/d") fun d(@RequestBody dto: Command) {}
+            @PostMapping("/e") fun e(@RequestBody dto: CheckedDto) {}
+            @PostMapping("/f") fun f(@RequestBody dto: TagsDto) {}
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(6)
+  }
 }

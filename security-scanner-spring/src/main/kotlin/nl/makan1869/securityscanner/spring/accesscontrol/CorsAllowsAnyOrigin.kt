@@ -6,30 +6,43 @@ import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.argumentExpressions
 import nl.makan1869.securityscanner.psi.calleeName
+import nl.makan1869.securityscanner.psi.isUnqualified
 import nl.makan1869.securityscanner.psi.selectorName
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
-import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
+import org.jetbrains.kotlin.psi.KtThisExpression
+import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
-// Only these replace the wildcard of applyPermitDefaultValues(). addAllowedOrigin(..) keeps it.
+// applyPermitDefaultValues() sets the origins to the wildcard only if the origins and the origin
+// patterns are null. Origins set later replace the wildcard. addAllowedOrigin(..) and patterns
+// set later keep it.
 private const val ORIGINS_PROPERTY = "allowedOrigins"
 private const val ORIGINS_SETTER = "setAllowedOrigins"
+private const val PATTERNS_PROPERTY = "allowedOriginPatterns"
+private const val PATTERNS_SETTER = "setAllowedOriginPatterns"
+private val SET_LATER = setOf(ORIGINS_PROPERTY, ORIGINS_SETTER)
+private val SET_EARLIER = SET_LATER + setOf(PATTERNS_PROPERTY, PATTERNS_SETTER)
+private val RECEIVER_SCOPES = setOf("apply", "run", "with")
+private val PARAMETER_SCOPES = setOf("also", "let")
 
 private val ORIGIN_METHODS =
     setOf(
         ORIGINS_PROPERTY,
-        "allowedOriginPatterns",
+        PATTERNS_PROPERTY,
         "addAllowedOrigin",
         "addAllowedOriginPattern",
         ORIGINS_SETTER,
-        "setAllowedOriginPatterns",
+        PATTERNS_SETTER,
     )
-private val ORIGIN_PROPERTIES = setOf(ORIGINS_PROPERTY, "allowedOriginPatterns")
+private val ORIGIN_PROPERTIES = setOf(ORIGINS_PROPERTY, PATTERNS_PROPERTY)
 private val CROSS_ORIGIN_ORIGIN_ARGUMENTS = listOf("origins", "value", "originPatterns")
 private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
 
@@ -46,8 +59,10 @@ private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
  * allows the same origin by default, so the rule reports only an explicit wildcard there. Literal
  * `https://` origins are safe.
  *
- * The rule does not report `applyPermitDefaultValues()` when the same call chain sets
- * `allowedOrigins`. That value replaces the wildcard. The rule examines the new value instead.
+ * The rule does not report `applyPermitDefaultValues()` when the code sets the origins of the same
+ * configuration. `allowedOrigins` before or after the call replaces the wildcard. So does
+ * `allowedOriginPatterns` before the call. The rule examines the new value instead. It accepts a
+ * call chain and the statements of an `apply`, `run` or `with` block.
  *
  * Noncompliant:
  * ```kotlin
@@ -96,7 +111,7 @@ class CorsAllowsAnyOrigin(config: Config) :
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
     if (expression.calleeName == "applyPermitDefaultValues") {
-      if (expression.chainSetsOrigins()) return
+      if (expression.originsReplaced()) return
       report(
           expression,
           "applyPermitDefaultValues() allows any origin. Configure the trusted origins " +
@@ -111,10 +126,7 @@ class CorsAllowsAnyOrigin(config: Config) :
   override fun visitBinaryExpression(expression: KtBinaryExpression) {
     super.visitBinaryExpression(expression)
     if (expression.operationToken != KtTokens.EQ) return
-    val target = expression.left
-    val name =
-        (target as? KtNameReferenceExpression)?.getReferencedName()
-            ?: (target as? KtDotQualifiedExpression)?.selectorName
+    val name = expression.left.assignedName()
     val problem = expression.right?.originProblem()
     if (name in ORIGIN_PROPERTIES && problem != null) {
       val credentials = expression.parent?.text?.contains(CREDENTIALS) == true
@@ -122,28 +134,8 @@ class CorsAllowsAnyOrigin(config: Config) :
     }
   }
 
-  private fun KtCallExpression.chainSetsOrigins(): Boolean {
-    var top: KtExpression = this
-    while (top.parent is KtDotQualifiedExpression) top = top.parent as KtExpression
-    val assigns =
-        top.collectDescendantsOfType<KtBinaryExpression>().any {
-          it.operationToken == KtTokens.EQ && it.left.assignedName() == ORIGINS_PROPERTY
-        }
-    return assigns ||
-        top.collectDescendantsOfType<KtCallExpression>().any {
-          it.calleeName == ORIGINS_SETTER
-        }
-  }
-
-  private fun KtExpression?.assignedName(): String? =
-      (this as? KtNameReferenceExpression)?.getReferencedName()
-          ?: (this as? KtDotQualifiedExpression)?.selectorName
-
-  private fun KtCallExpression.chainAllowsCredentials(): Boolean {
-    var top: KtExpression = this
-    while (top.parent is KtDotQualifiedExpression) top = top.parent as KtExpression
-    return top.text.contains(CREDENTIALS)
-  }
+  private fun KtCallExpression.chainAllowsCredentials(): Boolean =
+      chainTop().text.contains(CREDENTIALS)
 
   private fun message(problem: String, credentials: Boolean): String =
       problem +
@@ -154,3 +146,83 @@ class CorsAllowsAnyOrigin(config: Config) :
             ". List the trusted origins explicitly."
           }
 }
+
+private fun KtExpression.chainTop(): KtExpression {
+  var top: KtExpression = this
+  while (top.parent is KtDotQualifiedExpression) top = top.parent as KtExpression
+  return top
+}
+
+private fun KtExpression?.assignedName(): String? =
+    (this as? KtNameReferenceExpression)?.getReferencedName()
+        ?: (this as? KtDotQualifiedExpression)?.selectorName
+
+// `true` if the code sets the origins of the configuration that applyPermitDefaultValues() changes.
+private fun KtCallExpression.originsReplaced(): Boolean =
+    if (isUnqualified) blockSetsOrigins() else chainSetsOrigins()
+
+// `x.apply { allowedOriginPatterns = p }.applyPermitDefaultValues().apply { allowedOrigins = o }`
+private fun KtCallExpression.chainSetsOrigins(): Boolean {
+  val call = parent as? KtDotQualifiedExpression ?: return false
+  val earlier =
+      generateSequence(call.receiverExpression) {
+            (it as? KtDotQualifiedExpression)?.receiverExpression
+          }
+          .mapNotNull { (it as? KtDotQualifiedExpression)?.selectorExpression as? KtCallExpression }
+  val later =
+      generateSequence(call) { it.parent as? KtDotQualifiedExpression }
+          .drop(1)
+          .mapNotNull { it.selectorExpression as? KtCallExpression }
+  return earlier.any { it.scopeSets(SET_EARLIER) } || later.any { it.scopeSets(SET_LATER) }
+}
+
+// `config.apply { applyPermitDefaultValues(); allowedOrigins = o }`
+private fun KtCallExpression.blockSetsOrigins(): Boolean {
+  val block = parent as? KtBlockExpression
+  val scope =
+      (block?.parent as? KtFunctionLiteral)?.getParentOfType<KtCallExpression>(strict = true)
+  if (block == null || scope?.calleeName !in RECEIVER_SCOPES) return false
+  val statements = block.statements
+  val index = statements.indexOf(this)
+  return statements.withIndex().any { (i, statement) ->
+    i != index && statement.setsOn(null, if (i < index) SET_EARLIER else SET_LATER)
+  }
+}
+
+// A scope function call whose lambda sets one of [names] on the object of the scope.
+private fun KtCallExpression.scopeSets(names: Set<String>): Boolean {
+  val lambda = lambdaArguments.firstOrNull()?.getLambdaExpression()
+  val receiver = if (calleeName in PARAMETER_SCOPES) lambda?.parameterName() else null
+  val scoped = calleeName in RECEIVER_SCOPES || calleeName in PARAMETER_SCOPES
+  return scoped && lambda?.bodyExpression?.statements.orEmpty().any { it.setsOn(receiver, names) }
+}
+
+private fun KtLambdaExpression.parameterName(): String =
+    valueParameters.singleOrNull()?.name ?: "it"
+
+// The statement assigns or calls one of [names] on [receiver]. A `null` receiver is the implicit
+// receiver or `this`.
+private fun KtExpression.setsOn(receiver: String?, names: Set<String>): Boolean {
+  val assignment = this as? KtBinaryExpression
+  if (assignment != null) {
+    return assignment.operationToken == KtTokens.EQ &&
+        assignment.left.assignedName() in names &&
+        assignment.left.receiverMatches(receiver)
+  }
+  val call = (this as? KtDotQualifiedExpression)?.selectorExpression as? KtCallExpression ?: this
+  return call is KtCallExpression &&
+      call.calleeName in names &&
+      if (call === this) receiver == null else receiverMatches(receiver)
+}
+
+private fun KtExpression?.receiverMatches(receiver: String?): Boolean =
+    when (this) {
+      is KtNameReferenceExpression -> receiver == null
+      is KtDotQualifiedExpression ->
+          if (receiver == null) {
+            receiverExpression is KtThisExpression
+          } else {
+            receiverExpression.text == receiver
+          }
+      else -> false
+    }

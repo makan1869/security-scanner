@@ -14,7 +14,7 @@ Reports CORS configuration that trusts too many origins. Then any website can ca
 
 The rule reports these origins: the wildcard `*`, the literal `"null"` and `http://` origins (except localhost and 127.0.0.1). It also reports an origin that the code reads from the `Origin` request header (a reflected origin). It checks `@CrossOrigin`, the CORS registry, `CorsConfiguration`, and the WebSocket and STOMP registrations (`addHandler(..)` and `addEndpoint(..)` with `setAllowedOrigins` or `setAllowedOriginPatterns`). Spring WebSocket only allows the same origin by default, so the rule reports only an explicit wildcard there. Literal `https://` origins are safe.
 
-The rule does not report `applyPermitDefaultValues()` when the same call chain sets `allowedOrigins`. That value replaces the wildcard. The rule examines the new value instead.
+The rule does not report `applyPermitDefaultValues()` when the code sets the origins of the same configuration. `allowedOrigins` before or after the call replaces the wildcard. So does `allowedOriginPatterns` before the call. The rule examines the new value instead. It accepts a call chain and the statements of an `apply`, `run` or `with` block.
 
 **Noncompliant**
 

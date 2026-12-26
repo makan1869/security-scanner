@@ -327,4 +327,32 @@ class CorsAllowsAnyOriginTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(3)
   }
+
+  @Test
+  fun `does not report applyPermitDefaultValues in a block that sets the origins`() {
+    val code =
+        """
+        val a = CorsConfiguration().apply { applyPermitDefaultValues(); allowedOrigins = trusted }
+        val b = CorsConfiguration().apply { allowedOriginPatterns = patterns }.applyPermitDefaultValues()
+        val c = with(config) { allowedOriginPatterns = patterns; applyPermitDefaultValues() }
+        val d = CorsConfiguration().applyPermitDefaultValues().also { cors -> cors.allowedOrigins = trusted }
+        val e = CorsConfiguration().run { applyPermitDefaultValues(); this.setAllowedOrigins(trusted); this }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports applyPermitDefaultValues when the origins are set on another object or too late`() {
+    val code =
+        """
+        val a = CorsConfiguration().applyPermitDefaultValues().also { otherConfig.allowedOrigins = trusted }
+        val b = CorsConfiguration().applyPermitDefaultValues().also { audit.setAllowedOrigins(trusted) }
+        val c = CorsConfiguration().apply { applyPermitDefaultValues(); allowedOriginPatterns = patterns }
+        val d = CorsConfiguration().apply { applyPermitDefaultValues(); addAllowedOrigin("https://a.example.com") }
+        val e = CorsConfiguration().also { it.applyPermitDefaultValues() }.apply { other.allowedOrigins = trusted }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(5)
+  }
 }

@@ -23,6 +23,30 @@ security-scanner. The star counts are from 2026-12-25.
 
 The scanner does not have Ktor rules yet. Until then, only the core rules apply to Ktor code.
 
+## Evaluation
+
+Evaluate one project at a time. For each project, do these steps:
+
+1. Scan the source code with all rule sets. Do not run the build of the project.
+2. Examine each finding. Decide if it is a true positive or a false positive.
+3. Fix the false positives that a rule can see in the PSI of one file. Add tests. Do not change the
+   existing tests.
+4. Add a row to the table below.
+
+| Date | Project | Commit | Findings before | Findings after | True positives | False positives left | Pull request |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| 2026-12-26 | [gotson/komga](https://github.com/gotson/komga) | `83356fe` | 42 | 25 | 10 | 15 | [#6](https://github.com/makan1869/security-scanner/pull/6) |
+
+### gotson/komga
+
+- The fixed false positives are in ExceptionDetailsExposed (11), MissingRequestBodyValidation (2),
+  HardcodedSecret (2), OpenRedirect (1) and CorsAllowsAnyOrigin (1).
+- The true positives are in CsrfProtectionDisabled (3), LogInjection (4), ExceptionDetailsExposed
+  (2) and SensitiveDataLogged (1).
+- The false positives that are left need information from other files or data flow. The PSI rules
+  cannot get this information. They are in MissingRequestBodyValidation (8),
+  SecurityHeadersDisabled (3), CommandInjection (3) and SqlInjection (1).
+
 ## Top 100
 
 | # | Owner | Repository | Stars | Type | Notes |
@@ -50,7 +74,7 @@ The scanner does not have Ktor rules yet. Until then, only the core rules apply 
 | 21 | javalin | [javalin](https://github.com/javalin/javalin) | 8,388 | Kotlin |  |
 | 22 | detekt | [detekt](https://github.com/detekt/detekt) | 7,146 | Kotlin |  |
 | 23 | ReactiveX | [RxKotlin](https://github.com/ReactiveX/RxKotlin) | 7,005 | Kotlin |  |
-| 24 | gotson | [komga](https://github.com/gotson/komga) | 6,957 | Kotlin + Spring | Application |
+| 24 | gotson | [komga](https://github.com/gotson/komga) | 6,957 | Kotlin + Spring | Application; evaluated, see below |
 | 25 | sqldelight | [sqldelight](https://github.com/sqldelight/sqldelight) | 6,907 | Kotlin Multiplatform |  |
 | 26 | ktlint | [ktlint](https://github.com/ktlint/ktlint) | 6,806 | Kotlin |  |
 | 27 | sourcerer-io | [sourcerer-app](https://github.com/sourcerer-io/sourcerer-app) | 6,733 | Kotlin |  |

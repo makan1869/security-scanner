@@ -27,17 +27,72 @@ The scanner does not have Ktor rules yet. Until then, only the core rules apply 
 
 Evaluate one project at a time. For each project, do these steps:
 
-1. Scan the source code with all rule sets. Do not run the build of the project.
+1. Scan the source code with the runner in `eval/runner`. See [Run a scan](#run-a-scan).
 2. Examine each finding. Decide if it is a true positive or a false positive.
 3. Fix the false positives that a rule can see in the PSI of one file. Add tests. Do not change the
    existing tests.
-4. Add a row to the table below.
+4. Make a draft pull request to `main` with the fixes.
+5. Add a row to the table below. Write the result in a section for the project.
+
+### Run a scan
+
+The runner uses the detekt CLI with only the security-scanner rule sets. It reads the source files
+of the project. It does not run the build of the project, so no code of the project runs.
+
+1. Publish the current rules to Maven Local. Run this command in the root of the repository:
+
+   ```shell
+   ./gradlew publishToMavenLocal
+   ```
+
+2. Clone the project into a new, empty directory outside the repository. A shallow clone is
+   sufficient:
+
+   ```shell
+   git clone --depth 1 https://github.com/gotson/komga.git /tmp/eval/komga
+   ```
+
+3. Write down the commit of the clone. The table below needs it:
+
+   ```shell
+   git -C /tmp/eval/komga log -1 --format=%h
+   ```
+
+4. Run the scan. Give the root directory of the clone in `-Pinput`:
+
+   ```shell
+   ./gradlew -p eval/runner scan -Pinput=/tmp/eval/komga
+   ```
+
+5. Print the findings by rule and location:
+
+   ```shell
+   python3 -I eval/runner/summary.py eval/runner/build/reports/findings.sarif
+   ```
+
+The rules use their default configuration, so the excludes of each rule apply. Thus the scan does
+not examine test sources.
+
+The rules come from Maven Local. After you change a rule, run `publishToMavenLocal` again. Then
+run the scan again to compare the findings. To use a different version of the rules, add
+`-PrulesVersion=<version>` to the scan command.
+
+The runner verifies its dependencies against `eval/runner/gradle/verification-metadata.xml`. The
+file trusts the `io.github.makan1869` group, because the local snapshot changes at each publish.
+When you change the detekt version in `eval/runner/build.gradle.kts`, update the checksums:
+
+```shell
+GRADLE_USER_HOME="$(mktemp -d)" ./gradlew -p eval/runner --write-verification-metadata sha256 \
+  scan -Pinput=/tmp/eval/komga
+```
+
+### Results
 
 | Date | Project | Commit | Findings before | Findings after | True positives | False positives left | Pull request |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
 | 2026-12-26 | [gotson/komga](https://github.com/gotson/komga) | `83356fe` | 42 | 25 | 10 | 15 | [#6](https://github.com/makan1869/security-scanner/pull/6) |
 
-### gotson/komga
+#### gotson/komga
 
 - The fixed false positives are in ExceptionDetailsExposed (11), MissingRequestBodyValidation (2),
   HardcodedSecret (2), OpenRedirect (1) and CorsAllowsAnyOrigin (1).

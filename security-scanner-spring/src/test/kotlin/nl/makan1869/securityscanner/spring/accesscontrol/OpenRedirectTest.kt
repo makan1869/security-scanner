@@ -349,4 +349,24 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(3)
   }
+
+  @Test
+  fun `reports an expansion that fills the user info, the port or an interpolated host`() {
+    val code =
+        """
+        @GetMapping("/a")
+        fun a(@RequestParam u: String, response: HttpServletResponse) =
+            response.sendRedirect(UriComponentsBuilder.fromUriString("https://a.example.com/").userInfo("{u}").buildAndExpand(u).toUriString())
+
+        @GetMapping("/b")
+        fun b(@RequestParam p: String, response: HttpServletResponse) =
+            response.sendRedirect(UriComponentsBuilder.fromUriString("https://a.example.com/").port("{p}").buildAndExpand(p).toUriString())
+
+        @GetMapping("/c")
+        fun c(@RequestParam host: String, response: HttpServletResponse) =
+            response.sendRedirect(UriComponentsBuilder.fromUriString("${'$'}scheme://{host}/x").buildAndExpand(host).toUriString())
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
 }

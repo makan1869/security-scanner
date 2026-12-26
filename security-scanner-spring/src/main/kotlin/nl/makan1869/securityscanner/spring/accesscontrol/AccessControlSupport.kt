@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
@@ -28,7 +29,7 @@ private val FILENAME_ONLY_PROPERTIES = setOf("fileName")
 private val EXPAND_CALLS = setOf("buildAndExpand", "expand")
 private val ABSOLUTE_BUILDER_FACTORIES = setOf("fromUriString", "fromHttpUrl", "fromUri")
 private val HOST_CHANGING_CALLS =
-    setOf("host", "scheme", "uri", "uriComponents", "schemeSpecificPart")
+    setOf("host", "scheme", "port", "userInfo", "uri", "uriComponents", "schemeSpecificPart")
 private val FIXED_HOST_TEMPLATE = Regex("""^https?://[^/{}]+(/.*)?$""")
 
 /**
@@ -121,8 +122,9 @@ internal fun PsiElement.handlerUserInput(
 
 /**
  * `true` for `buildAndExpand(..)` or `expand(..)` on a `UriComponentsBuilder` chain that starts
- * with an absolute template. A literal template must have a fixed host. No call in the chain may
- * change the host or the scheme. The arguments then fill only the path, query or fragment.
+ * with an absolute template. A literal or interpolated template must have a fixed host. No call in
+ * the chain may change the host, the port, the user info or the scheme. The arguments then fill
+ * only the path, query or fragment.
  */
 internal fun KtCallExpression.isFixedHostExpansion(): Boolean {
   if (calleeName !in EXPAND_CALLS) return false
@@ -134,7 +136,10 @@ internal fun KtCallExpression.isFixedHostExpansion(): Boolean {
           .toList()
   val factoryIndex = calls.indexOfFirst { it.calleeName in ABSOLUTE_BUILDER_FACTORIES }
   val template = calls.getOrNull(factoryIndex)?.argument(0)
-  val literal = template?.constantStringValue()
+  // An interpolated template such as "$scheme://{host}/x" is examined by its text.
+  val literal =
+      template?.constantStringValue()
+          ?: (template as? KtStringTemplateExpression)?.text?.removeSurrounding("\"")
   return template != null &&
       calls.take(factoryIndex).none { it.calleeName in HOST_CHANGING_CALLS } &&
       (literal == null || FIXED_HOST_TEMPLATE.matches(literal))

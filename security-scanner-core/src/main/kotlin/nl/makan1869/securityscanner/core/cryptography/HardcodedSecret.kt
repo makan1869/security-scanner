@@ -36,10 +36,11 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * secrets from the environment or from a secret store. The Spring rule of the same name covers
  * `@Value` defaults and `.password()` builders.
  *
- * The rule does not report a constant with a SCREAMING_CASE name and a value that spells this name.
- * Such a constant holds the name of a header or a key. The comparison ignores case and the
- * separators `-`, `_`, `.` and space. The rule still reports `val password = "password"`, because
- * that is a weak default password.
+ * The rule does not report a constant with a SCREAMING_CASE name and a value that spells this name
+ * as a header name (`X-...`) or in camelCase. Such a constant holds the name of a header or a key,
+ * for example `X_AUTH_TOKEN = "X-Auth-Token"`. The comparison ignores case and the separators `-`,
+ * `_`, `.` and space. The rule still reports `val password = "password"` and `const val JWT_SECRET
+ * = "jwt-secret"`, because these are weak default secrets.
  *
  * Noncompliant:
  * ```kotlin
@@ -144,7 +145,8 @@ class HardcodedSecret(config: Config) :
   // `X_KOBO_SYNCTOKEN = "x-kobo-synctoken"` is the name of a header, not a secret.
   private fun KtExpression?.spellsName(name: String): Boolean =
       CONSTANT_NAME.matches(name) &&
-          this?.constantStringValue()?.normalizedName() == name.normalizedName()
+          this?.constantStringValue()?.takeIf { NAME_FORM.containsMatchIn(it) }?.normalizedName() ==
+              name.normalizedName()
 
   private fun String.normalizedName(): String = lowercase().filterNot { it in NAME_SEPARATORS }
 
@@ -154,6 +156,8 @@ class HardcodedSecret(config: Config) :
   private companion object {
     const val NAME_SEPARATORS = "-_. "
     val CONSTANT_NAME = Regex("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+|[A-Z][A-Z0-9]+")
+    // A header name such as "X-Auth-Token" or a camelCase key such as "apiKey".
+    val NAME_FORM = Regex("^[Xx]-|[a-z][A-Z]")
     val PRIVATE_KEY_BLOCK = Regex("-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")
     val TOKEN_FORMATS =
         listOf(

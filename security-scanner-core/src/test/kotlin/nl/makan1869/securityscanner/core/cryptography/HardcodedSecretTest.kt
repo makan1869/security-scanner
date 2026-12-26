@@ -230,7 +230,7 @@ class HardcodedSecretTest {
         object SecuritySchemes {
             const val API_KEY = "apiKey"
         }
-        const val SESSION_TOKEN = "session_token"
+        const val SESSION_TOKEN = "sessionToken"
         """
             .trimIndent()
     assertThat(count(code)).isZero()
@@ -256,6 +256,19 @@ class HardcodedSecretTest {
         val password = "password"
         val jwtSecret = "jwt-secret"
         fun connect(password: String = "password") = Unit
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(4)
+  }
+
+  @Test
+  fun `reports weak default secrets in constants that equal their name`() {
+    val code =
+        """
+        const val JWT_SECRET = "jwt-secret"
+        const val DEFAULT_PASSWORD = "default_password"
+        const val ADMIN_PASSWORD = "admin-password"
+        const val PASSWORD = "password"
         """
             .trimIndent()
     assertThat(count(code)).isEqualTo(4)

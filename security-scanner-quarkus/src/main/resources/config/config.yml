@@ -18,7 +18,7 @@ security-scanner-quarkus:
     active: true
     excludes: ['**/test/**', '**/testFixtures/**', '**/integrationTest/**', '**/*Test.kt', '**/*IT.kt']
     secretNamePattern: '(?i).*(password|passwd|pwd|secret|apikey|api_key|accesskey|access_key|privatekey|private_key|token|credential|signingkey|jwtkey).*'
-    ignoredNamePattern: '(?i).*(_param|param|_header|header|_field|field|_key_name|keyname|name|claim|attribute|prefix|suffix|url|uri|endpoint|path|label|message|regex|pattern|type|encoder|expiration|expiry)$'
+    ignoredNamePattern: '(?i).*(_param|param|_header|header|_field|field|_key_name|keyname|name|claim|attribute|prefix|suffix|url|uri|endpoint|path|label|message|regex|pattern|type|encoder|expiration|expiry|(?:^|[._-]|(?<=(?-i:[a-z0-9]))(?=(?-i:[A-Z])))(?:reason|limit|count|length|size|timeout|ttl))$'
   WeakPasswordStorage:
     active: true
     minimumIterationCount: 10

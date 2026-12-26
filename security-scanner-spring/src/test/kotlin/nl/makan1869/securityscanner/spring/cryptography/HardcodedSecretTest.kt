@@ -93,4 +93,102 @@ class HardcodedSecretTest {
             .trimIndent()
     assertThat(custom.lint(code, compile = false)).hasSize(1)
   }
+
+  @Test
+  fun `does not report Value defaults on types that cannot hold a secret`() {
+    val code =
+        """
+        class C(
+            @Value("\${'$'}{app.llm.max-tokens:4096}") val a: Int,
+            @Value("\${'$'}{app.secret-rotation:true}") val b: Boolean?,
+            @Value("\${'$'}{app.token-lifetime:PT1H}") val c: java.time.Duration,
+        )
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `does not report a key whose last segment is not a secret`() {
+    val code =
+        """
+        class C(
+            @Value("\${'$'}{app.webhook.secret.verify:strict}") val a: String,
+            @Value("\${'$'}{app.token.issuer:example}") val b: String,
+        )
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `reports keys that end in key or value after a secret segment`() {
+    val code =
+        """
+        class C(
+            @Value("\${'$'}{jwt.secret.key:changeme}") val a: String,
+            @Value("\${'$'}{aws.secret.access.key:AKIAEXAMPLE}") val b: String,
+            @Value("\${'$'}{app.secret.value:s3cr3t}") val c: String,
+        )
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(3)
+  }
+
+  @Test
+  fun `does not report key or value after a segment that is not a secret`() {
+    val code =
+        """
+        class C(
+            @Value("\${'$'}{app.token-count.value:5}") val a: String,
+            @Value("\${'$'}{app.cache.key:users}") val b: String,
+        )
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `does not report annotated, nullable, generic and other non-secret types`() {
+    val code =
+        """
+        class C(
+            @Value("\${'$'}{app.token-max:5}") val a: @Positive Int,
+            @Value("\${'$'}{app.token-lifetime:PT1H}") val b: Optional<Duration>,
+            @Value("\${'$'}{app.token-retries:1,2}") val c: List<Int?>,
+            @Value("\${'$'}{app.token-weights:1,2}") val d: IntArray,
+            @Value("\${'$'}{app.token-max:5}") val e: ULong,
+            @Value("\${'$'}{app.token-cost:0.5}") val f: java.math.BigDecimal,
+        )
+        """
+            .trimIndent()
+    assertThat(count(code)).isZero()
+  }
+
+  @Test
+  fun `reports types that can hold a secret`() {
+    val code =
+        """
+        class C(
+            @Value("\${'$'}{app.jwt.secret:changeme}") val a: Optional<String>,
+            @Value("\${'$'}{app.jwt.secret:changeme}") val b: CharArray,
+            @Value("\${'$'}{app.jwt.secret:changeme}") val c: List<String>,
+        )
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(3)
+  }
+
+  @Test
+  fun `reads the type of the annotated declaration only`() {
+    val code =
+        """
+        fun enabled(): Boolean {
+            @Value("\${'$'}{app.jwt.secret:changeme}") class Holder
+            return true
+        }
+        """
+            .trimIndent()
+    assertThat(count(code)).isEqualTo(1)
+  }
 }

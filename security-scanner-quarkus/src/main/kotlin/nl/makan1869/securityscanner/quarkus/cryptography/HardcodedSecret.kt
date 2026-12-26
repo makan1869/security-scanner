@@ -7,12 +7,13 @@ import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.DEFAULT_IGNORED_NAMES
 import nl.makan1869.securityscanner.psi.DEFAULT_SECRET_NAMES
+import nl.makan1869.securityscanner.psi.annotatesNonSecretType
 import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.constantStringValue
 import nl.makan1869.securityscanner.psi.findAnnotation
 import nl.makan1869.securityscanner.psi.hasAnnotation
+import nl.makan1869.securityscanner.psi.isSecretConfigKey
 import nl.makan1869.securityscanner.psi.isSecretLiteral
-import nl.makan1869.securityscanner.psi.isSecretName
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtExpression
@@ -31,6 +32,11 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * secret-named declarations that a literal initializes. The message never contains the secret
  * value.
  *
+ * The last segment of a property name decides if the name denotes a secret. In
+ * `app.webhook.secret.verify`, the last segment is `verify`, so the rule does not report it. If the
+ * last segment is `key` or `value`, the segment before it also counts. The rule does not report a
+ * default for a declaration with a type that cannot hold a secret, for example `Int` or `Duration`.
+ *
  * Noncompliant:
  * ```kotlin
  * @ConfigProperty(name = "app.jwt.secret", defaultValue = "changeme")
@@ -47,6 +53,9 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * ```kotlin
  * @ConfigProperty(name = "app.jwt.secret")
  * lateinit var jwtSecret: String
+ *
+ * @ConfigProperty(name = "app.llm.max-tokens", defaultValue = "4096")
+ * var maxTokens: Int = 0
  * ```
  */
 class HardcodedSecret(config: Config) :
@@ -63,10 +72,10 @@ class HardcodedSecret(config: Config) :
   override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
     super.visitAnnotationEntry(annotationEntry)
     val (key, default) = annotationEntry.keyAndDefault() ?: return
+    if (key == null || !default.isSecretLiteral()) return
     if (
-        key != null &&
-            default.isSecretLiteral() &&
-            isSecretName(key, secretNamePattern, ignoredNamePattern)
+        isSecretConfigKey(key, secretNamePattern, ignoredNamePattern) &&
+            !annotationEntry.annotatesNonSecretType()
     ) {
       report(
           annotationEntry,

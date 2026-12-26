@@ -44,10 +44,13 @@ Source: [`HardcodedSecret.kt`](../../security-scanner-core/src/main/kotlin/nl/ma
 
 Reports secrets that the code of a Spring application contains. The rule reports `@Value` placeholders with a literal default for a secret property. It also reports builder calls that receive literals (`.password()`, `.secret()`, `.clientSecret()`, as on `DataSourceBuilder` of Spring Boot and `RegisteredClient` of Spring Authorization Server). The rule `HardcodedInMemoryUser` covers passwords in `User` and in-memory user builder chains. The message never contains the secret value.
 
+The last segment of a placeholder key decides if the key denotes a secret. In `app.webhook.secret.verify`, the last segment is `verify`, so the rule does not report it. If the last segment is `key` or `value`, the segment before it also counts. The rule does not report a default for a declaration with a type that cannot hold a secret, for example `Int` or `Duration`.
+
 **Noncompliant**
 
 ```kotlin
 @Value("\${app.jwt.secret:changeme}") lateinit var jwtSecret: String
+@Value("\${app.jwt.secret.key:changeme}") lateinit var jwtKey: String
 DataSourceBuilder.create().password("hunter2").build()
 RegisteredClient.withId("x").clientSecret("{noop}secret").build()
 ```
@@ -56,6 +59,8 @@ RegisteredClient.withId("x").clientSecret("{noop}secret").build()
 
 ```kotlin
 @Value("\${app.jwt.secret}") lateinit var jwtSecret: String
+@Value("\${app.webhook.secret.verify:strict}") lateinit var verifyMode: String
+@Value("\${app.llm.max-tokens:4096}") val maxTokens: Int
 DataSourceBuilder.create().password(env.getRequiredProperty("db.password")).build()
 ```
 
@@ -66,6 +71,8 @@ Source: [`HardcodedSecret.kt`](../../security-scanner-spring/src/main/kotlin/nl/
 Reports secrets that the code commits as configuration defaults in Quarkus. The rule reports a MicroProfile Config `@ConfigProperty(name = "...", defaultValue = "literal")`. It also reports a SmallRye `@WithDefault("literal")` on a member of a `@ConfigMapping` interface. The rule reports them when the property has a name like a secret (password, token, api key...). Anyone with the source gets the default. A deployment that forgets to set the property also gets the default.
 
 The rule reports only these annotation defaults. The core `HardcodedSecret` rule covers secret-named declarations that a literal initializes. The message never contains the secret value.
+
+The last segment of a property name decides if the name denotes a secret. In `app.webhook.secret.verify`, the last segment is `verify`, so the rule does not report it. If the last segment is `key` or `value`, the segment before it also counts. The rule does not report a default for a declaration with a type that cannot hold a secret, for example `Int` or `Duration`.
 
 **Noncompliant**
 
@@ -85,6 +92,9 @@ interface AppConfig {
 ```kotlin
 @ConfigProperty(name = "app.jwt.secret")
 lateinit var jwtSecret: String
+
+@ConfigProperty(name = "app.llm.max-tokens", defaultValue = "4096")
+var maxTokens: Int = 0
 ```
 
 Source: [`HardcodedSecret.kt`](../../security-scanner-quarkus/src/main/kotlin/nl/makan1869/securityscanner/quarkus/cryptography/HardcodedSecret.kt)
@@ -99,4 +109,4 @@ Source: [`HardcodedSecret.kt`](../../security-scanner-quarkus/src/main/kotlin/nl
 | `secretNamePattern` | `(?i).*(password\|passwd\|pwd\|secret\|apikey\|api_key\|accesskey\|access_key\|privatekey\|private_key\|token\|credential\|signingkey\|jwtkey).*` | Declaration names that denote a secret. | core |
 | `secretNamePattern` | `(?i).*(password\|passwd\|pwd\|secret\|apikey\|api_key\|accesskey\|access_key\|privatekey\|private_key\|token\|credential\|signingkey\|jwtkey).*` | `@Value` placeholder keys that denote a secret. | spring |
 | `secretNamePattern` | `(?i).*(password\|passwd\|pwd\|secret\|apikey\|api_key\|accesskey\|access_key\|privatekey\|private_key\|token\|credential\|signingkey\|jwtkey).*` | Property names that denote a secret. | quarkus |
-| `ignoredNamePattern` | `(?i).*(_param\|param\|_header\|header\|_field\|field\|_key_name\|keyname\|name\|claim\|attribute\|prefix\|suffix\|url\|uri\|endpoint\|path\|label\|message\|regex\|pattern\|type\|encoder\|expiration\|expiry)$` | Names that look like labels or keys and not like secret values. They are never reported. | all |
+| `ignoredNamePattern` | `(?i).*(_param\|param\|_header\|header\|_field\|field\|_key_name\|keyname\|name\|claim\|attribute\|prefix\|suffix\|url\|uri\|endpoint\|path\|label\|message\|regex\|pattern\|type\|encoder\|expiration\|expiry\|(?:^\|[._-]\|(?<=(?-i:[a-z0-9]))(?=(?-i:[A-Z])))(?:reason\|limit\|count\|length\|size\|timeout\|ttl))$` | Names that look like labels or keys and not like secret values. They are never reported. | all |

@@ -7,6 +7,7 @@ import dev.detekt.api.config
 import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.DEFAULT_LOGGER_NAMES
+import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.argumentExpressions
 import nl.makan1869.securityscanner.psi.calleeName
 import nl.makan1869.securityscanner.psi.hasAnnotation
@@ -22,12 +23,16 @@ import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCatchClause
 import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateEntryWithExpression
+import org.jetbrains.kotlin.psi.KtWhenConditionIsPattern
+import org.jetbrains.kotlin.psi.KtWhenEntry
+import org.jetbrains.kotlin.psi.KtWhenExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
@@ -43,6 +48,12 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * The rule applies to `@ExceptionHandler` functions, `@ControllerAdvice` / `@RestControllerAdvice`
  * classes and request handlers. Messages and stack traces reveal class names, queries and file
  * paths that help an attacker. Send a generic message. Log the details instead.
+ *
+ * The rule does not report the message of a specific caught exception in a
+ * `ResponseStatusException` or a `ProblemDetail` with a 4xx status. Applications use this pattern
+ * to send validation errors, for example from `require(..)` or from their own exception classes.
+ * The rule still reports the message of a broad exception, for example `Exception`, `IOException`
+ * or `SQLException`.
  *
  * Noncompliant:
  * ```kotlin
@@ -61,6 +72,12 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  *   log.error("Unhandled exception", e)
  *   return ResponseEntity.status(500).body("Internal server error")
  * }
+ *
+ * @PostMapping("/libraries")
+ * fun create(@RequestBody library: LibraryDto) =
+ *   try { service.create(library) } catch (e: DuplicateNameException) {
+ *     throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
+ *   }
  * ```
  */
 class ExceptionDetailsExposed(config: Config) :
@@ -81,7 +98,11 @@ class ExceptionDetailsExposed(config: Config) :
     if (variables.isEmpty()) return
     val reported = mutableSetOf<PsiElement>()
     function.exposureSinks().forEach { sink ->
-      sink.exposures(variables).filter(reported::add).forEach { report(it, EXPOSED_MESSAGE) }
+      sink
+          .exposures(variables)
+          .filterNot { it.isInClientErrorDetail() && it.isSpecificCaughtException() }
+          .filter(reported::add)
+          .forEach { report(it, EXPOSED_MESSAGE) }
     }
     function.stackTraceUses(variables).filter(reported::add).forEach {
       report(it, STACK_TRACE_MESSAGE)
@@ -119,7 +140,7 @@ class ExceptionDetailsExposed(config: Config) :
             .filter { it.isResponseSink() }
             .flatMap { call ->
               call.argumentExpressions.map {
-                Sink(it, call.calleeName != "ResponseStatusException")
+                Sink(it, call.calleeName != RESPONSE_STATUS_EXCEPTION)
               }
             }
     val assigned =
@@ -183,7 +204,7 @@ class ExceptionDetailsExposed(config: Config) :
         setOf(
             "body",
             "ResponseEntity",
-            "ResponseStatusException",
+            RESPONSE_STATUS_EXCEPTION,
             "forStatusAndDetail",
             "sendError",
         )
@@ -192,3 +213,106 @@ class ExceptionDetailsExposed(config: Config) :
     val DETAIL_TARGETS = setOf("detail", "body", "message", "error", "errorMessage", "reason")
   }
 }
+
+private const val RESPONSE_STATUS_EXCEPTION = "ResponseStatusException"
+private val STATUS_DETAIL_CALLS = setOf(RESPONSE_STATUS_EXCEPTION, "forStatusAndDetail")
+private val CLIENT_ERROR_CODES = 400..499
+private val CLIENT_ERROR_STATUSES =
+    setOf(
+        "BAD_REQUEST",
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "METHOD_NOT_ALLOWED",
+        "NOT_ACCEPTABLE",
+        "CONFLICT",
+        "GONE",
+        "PRECONDITION_FAILED",
+        "PAYLOAD_TOO_LARGE",
+        "CONTENT_TOO_LARGE",
+        "UNSUPPORTED_MEDIA_TYPE",
+        "UNPROCESSABLE_ENTITY",
+        "UNPROCESSABLE_CONTENT",
+        "TOO_MANY_REQUESTS",
+    )
+
+// Exceptions with messages that can contain file paths, queries, class names or the body of a
+// remote response.
+private val BROAD_EXCEPTIONS =
+    setOf(
+        "Exception",
+        "Throwable",
+        "Error",
+        "RuntimeException",
+        "NullPointerException",
+        "ClassCastException",
+        "UnsupportedOperationException",
+        "PersistenceException",
+        "RestClientException",
+        "WebClientException",
+    )
+private val BROAD_EXCEPTION_SUFFIXES =
+    listOf(
+        "IOException",
+        "FileNotFoundException",
+        "FileSystemException",
+        "NoSuchFileException",
+        "SQLException",
+        "DataAccessException",
+        "JsonProcessingException",
+        "JsonMappingException",
+        "JsonParseException",
+        "ClientErrorException",
+        "ServerErrorException",
+        "ResponseException",
+        "StatusCodeException",
+    )
+
+// The expression is an argument of a ResponseStatusException or ProblemDetail with a 4xx
+// status, for example HttpStatus.CONFLICT.
+private fun KtExpression.isInClientErrorDetail(): Boolean =
+    parents.filterIsInstance<KtCallExpression>().firstOrNull()?.hasClientErrorStatus() == true
+
+private fun KtCallExpression.hasClientErrorStatus(): Boolean {
+  val status = argument(0)?.takeIf { calleeName in STATUS_DETAIL_CALLS } ?: return false
+  val code = (status as? KtConstantExpression)?.text?.toIntOrNull()
+  return code in CLIENT_ERROR_CODES || status.text.substringAfterLast('.') in CLIENT_ERROR_STATUSES
+}
+
+// The exposed exception is a catch parameter, and its caught types are all specific. In
+// `catch (e: Exception) { when (e) { is A, is B -> ... } }`, the caught types are A and B.
+private fun KtExpression.isSpecificCaughtException(): Boolean {
+  val variable = exposedVariable() ?: return false
+  val catchType =
+      parents
+          .filterIsInstance<KtCatchClause>()
+          .firstOrNull { it.catchParameter?.name == variable }
+          ?.catchParameter
+          ?.typeReference
+          ?.text
+          ?.simpleTypeName()
+  val types = whenTypes(variable).takeIf { catchType != null } ?: listOfNotNull(catchType)
+  return types.isNotEmpty() && types.none { it.isBroadException() }
+}
+
+private fun KtExpression.exposedVariable(): String? =
+    when (this) {
+      is KtNameReferenceExpression -> getReferencedName()
+      is KtQualifiedExpression ->
+          (receiverExpression as? KtNameReferenceExpression)?.getReferencedName()
+      else -> null
+    }
+
+// The types of the `is` conditions of the enclosing `when (variable)` entry, or `null`.
+private fun KtExpression.whenTypes(variable: String): List<String>? =
+    parents
+        .filterIsInstance<KtWhenEntry>()
+        .firstOrNull { (it.parent as? KtWhenExpression)?.subjectExpression?.text == variable }
+        ?.takeIf { entry ->
+          !entry.isElse && entry.conditions.all { it is KtWhenConditionIsPattern }
+        }
+        ?.conditions
+        ?.mapNotNull { (it as KtWhenConditionIsPattern).typeReference?.text?.simpleTypeName() }
+
+private fun String.isBroadException(): Boolean =
+    this in BROAD_EXCEPTIONS || BROAD_EXCEPTION_SUFFIXES.any { endsWith(it) }

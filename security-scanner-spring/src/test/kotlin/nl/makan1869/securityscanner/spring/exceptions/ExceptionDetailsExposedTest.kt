@@ -158,4 +158,106 @@ class ExceptionDetailsExposedTest {
   fun `does not report unrelated variables`() {
     assertThat(lintHandler("val other = Foo()\nreturn ResponseEntity.ok(other.message)")).isEmpty()
   }
+
+  private fun lintCatch(caught: String, body: String) =
+      rule.lint(
+          """
+          @RestController
+          class C {
+              @PostMapping("/x")
+              fun create(): Any {
+                  try {
+                      service.run()
+                  } catch (e: $caught) {
+                      $body
+                  }
+                  return "ok"
+              }
+          }
+          """
+              .trimIndent(),
+          compile = false,
+      )
+
+  @Test
+  fun `does not report the message of a specific exception with a client error status`() {
+    val bodies =
+        mapOf(
+            "DuplicateNameException" to
+                "throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)",
+            "IllegalArgumentException" to "throw ResponseStatusException(CONFLICT, e.message)",
+            "IllegalStateException" to "throw ResponseStatusException(409, e.message)",
+            "ImageConversionException" to
+                "return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.message)",
+        )
+    bodies.forEach { (caught, body) -> assertThat(lintCatch(caught, body)).isEmpty() }
+  }
+
+  @Test
+  fun `does not report a when branch that narrows to specific exceptions`() {
+    val body =
+        """
+        when (e) {
+            is DuplicateNameException,
+            is PathContainedInPath,
+            -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
+            else -> throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR)
+        }
+        """
+            .trimIndent()
+    assertThat(lintCatch("Exception", body)).isEmpty()
+  }
+
+  @Test
+  fun `reports a when branch that also matches a broad exception`() {
+    val body =
+        """
+        when (e) {
+            is FileNotFoundException,
+            is DuplicateNameException,
+            -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
+            else -> throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR)
+        }
+        """
+            .trimIndent()
+    assertThat(lintCatch("Exception", body)).hasSize(1)
+  }
+
+  @Test
+  fun `reports broad exceptions with a client error status`() {
+    val caught =
+        listOf(
+            "Exception",
+            "RuntimeException",
+            "SQLException",
+            "DataAccessException",
+            "NoSuchFileException",
+            "HttpClientErrorException",
+            "JsonProcessingException",
+        )
+    caught.forEach {
+      assertThat(lintCatch(it, "throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)"))
+          .hasSize(1)
+    }
+  }
+
+  @Test
+  fun `reports a specific exception with a server error status or in a body`() {
+    assertThat(
+            lintCatch(
+                "DuplicateNameException",
+                "throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.message)",
+            ),
+        )
+        .hasSize(1)
+    assertThat(lintCatch("DuplicateNameException", "throw ResponseStatusException(500, e.message)"))
+        .hasSize(1)
+    assertThat(
+            lintCatch(
+                "DuplicateNameException",
+                "return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.toString())",
+            ),
+        )
+        .hasSize(1)
+  }
 }

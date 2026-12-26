@@ -11,6 +11,7 @@ import nl.makan1869.securityscanner.spring.REQUEST_MAPPING_ANNOTATIONS
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
 
 /**
@@ -19,6 +20,10 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * enforcement of bean validation constraints. The rule skips handlers in a class annotated with
  * `@Validated`. It also skips parameters of a type that bean validation does not apply to (see
  * `ignoredTypes`).
+ *
+ * The rule also skips a parameter type that the same file declares without annotations on the class
+ * and on its properties. Such a type has no constraints, so `@Valid` has no effect. The rule cannot
+ * read types that other files declare. It still reports them.
  *
  * Noncompliant:
  * ```kotlin
@@ -30,6 +35,11 @@ import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
  * ```kotlin
  * @PostMapping("/users")
  * fun create(@Valid @RequestBody user: UserDto) = service.create(user)
+ *
+ * data class ScanRequest(val path: String)
+ *
+ * @PostMapping("/scan")
+ * fun scan(@RequestBody request: ScanRequest) = service.scan(request.path)
  * ```
  */
 class MissingRequestBodyValidation(config: Config) :
@@ -97,7 +107,20 @@ class MissingRequestBodyValidation(config: Config) :
   private fun isUnvalidatedInput(parameter: KtParameter): Boolean =
       parameter.hasAnnotation("RequestBody", "ModelAttribute") &&
           !parameter.hasAnnotation("Valid", "Validated") &&
-          simpleTypeName(parameter) !in ignoredTypes
+          simpleTypeName(parameter) !in ignoredTypes &&
+          !parameter.hasLocalTypeWithoutConstraints()
+
+  private fun KtParameter.hasLocalTypeWithoutConstraints(): Boolean {
+    val name = simpleTypeName(this)
+    val type =
+        containingKtFile.collectDescendantsOfType<KtClassOrObject>().singleOrNull {
+          name != null && it.name == name
+        }
+    val members = type?.let { it.primaryConstructorParameters + it.body?.properties.orEmpty() }
+    return type != null &&
+        type.annotationEntries.isEmpty() &&
+        members.orEmpty().all { it.annotationEntries.isEmpty() }
+  }
 
   private fun simpleTypeName(parameter: KtParameter): String? =
       parameter.typeReference

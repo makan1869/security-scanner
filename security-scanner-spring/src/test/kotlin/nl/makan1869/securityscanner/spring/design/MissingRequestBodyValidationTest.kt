@@ -89,4 +89,43 @@ class MissingRequestBodyValidationTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).isEmpty()
   }
+
+  @Test
+  fun `does not report a type from the same file without annotations`() {
+    val code =
+        """
+        data class ScanRequestDto(val path: String)
+
+        class TransientBooksController {
+            @PostMapping("/scan")
+            fun scan(@RequestBody request: ScanRequestDto) = service.scan(request.path)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports a type from the same file with annotations`() {
+    val code =
+        """
+        data class SignupDto(@field:NotBlank val email: String)
+
+        data class AddressDto(val street: String) {
+            @get:Size(max = 10) val zip: String = ""
+        }
+
+        @PasswordsMatch
+        data class PasswordDto(val password: String, val confirmation: String)
+
+        class C {
+            @PostMapping("/a") fun a(@RequestBody dto: SignupDto) {}
+            @PostMapping("/b") fun b(@RequestBody dto: AddressDto) {}
+            @PostMapping("/c") fun c(@RequestBody dto: PasswordDto) {}
+            @PostMapping("/d") fun d(@RequestBody dto: Mono<SignupDto>) {}
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(4)
+  }
 }

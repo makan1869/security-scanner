@@ -309,4 +309,44 @@ class OpenRedirectTest {
             .trimIndent()
     assertThat(rule.lint(code, compile = false)).hasSize(4)
   }
+
+  @Test
+  fun `does not report a fixed host expansion in a local value or a redirect string`() {
+    val code =
+        """
+        @GetMapping("/a/{id}")
+        fun a(@PathVariable id: String, response: HttpServletResponse) {
+            val uri = UriComponentsBuilder.fromUriString("https://cdn.example.com/{id}").buildAndExpand(id).toUri()
+            response.sendRedirect(uri.toString())
+        }
+
+        @GetMapping("/b/{id}")
+        fun b(@PathVariable id: String) =
+            "redirect:" + UriComponentsBuilder.fromUriString("https://cdn.example.com/{id}").buildAndExpand(id).toUriString()
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).isEmpty()
+  }
+
+  @Test
+  fun `reports an expansion after a call that changes the host`() {
+    val code =
+        """
+        @GetMapping("/a")
+        fun a(@RequestParam id: String, @RequestParam h: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://a.example.com/{id}").host("{h}").buildAndExpand(id, h).toUri()).build<Void>()
+
+        @GetMapping("/b")
+        fun b(@RequestParam id: String, @RequestParam u: String) =
+            ResponseEntity.status(302).location(UriComponentsBuilder.fromUriString("https://a.example.com/{id}").uri(URI.create("https://{u}")).buildAndExpand(id, u).toUri()).build<Void>()
+
+        @GetMapping("/c")
+        fun c(@RequestParam id: String, response: HttpServletResponse) {
+            val uri = UriComponentsBuilder.fromUriString("https://a.example.com/{id}").scheme("{s}").buildAndExpand(id).toUriString()
+            response.sendRedirect(uri)
+        }
+        """
+            .trimIndent()
+    assertThat(rule.lint(code, compile = false)).hasSize(3)
+  }
 }

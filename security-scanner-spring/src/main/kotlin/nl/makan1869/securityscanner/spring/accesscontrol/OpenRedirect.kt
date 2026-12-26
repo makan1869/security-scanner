@@ -6,8 +6,6 @@ import nl.makan1869.securityscanner.OwaspCategory
 import nl.makan1869.securityscanner.SecurityRule
 import nl.makan1869.securityscanner.psi.argument
 import nl.makan1869.securityscanner.psi.calleeName
-import nl.makan1869.securityscanner.psi.constantStringValue
-import nl.makan1869.securityscanner.psi.receiverExpression
 import nl.makan1869.securityscanner.psi.selectorName
 import nl.makan1869.securityscanner.psi.unwrapParentheses
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -20,9 +18,6 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 private val REDIRECT_CALLS = setOf("RedirectView", "sendRedirect", "location", "setLocation")
 private val HEADER_CALLS = setOf("header", "set", "add", "setHeader", "addHeader")
-private val EXPAND_CALLS = setOf("buildAndExpand", "expand")
-private val ABSOLUTE_BUILDER_FACTORIES = setOf("fromUriString", "fromHttpUrl", "fromUri")
-private val FIXED_HOST_TEMPLATE = Regex("""^https?://[^/{}]+(/.*)?$""")
 
 /**
  * Reports redirects and forwards inside a Spring request handler whose target comes from user
@@ -38,7 +33,9 @@ private val FIXED_HOST_TEMPLATE = Regex("""^https?://[^/{}]+(/.*)?$""")
  *
  * The rule does not report user input that only fills the variables of a URI template with a fixed
  * host. An example is `UriComponentsBuilder.fromUriString(base).buildAndExpand(id)`. The template
- * must not be user input. If it is a literal, its host must not contain a template variable.
+ * must not be user input. If it is a literal, its host must not contain a template variable. No
+ * call between the template and the expansion may change the host, for example `host(..)`. This
+ * also applies to a local value and to a `redirect:` string that contain the expansion.
  *
  * Noncompliant:
  * ```kotlin
@@ -86,7 +83,7 @@ class OpenRedirect(config: Config) :
     super.visitBinaryExpression(expression)
     when {
       expression.operationToken == KtTokens.PLUS && expression.startsWithRedirectPrefix() ->
-          if (expression.handlerUserInput()?.isTainted(expression) == true) {
+          if (expression.redirectInput()?.isTainted(expression) == true) {
             reportRedirect(expression)
           }
       expression.operationToken == KtTokens.EQ -> checkLocationAssignment(expression)
@@ -95,16 +92,16 @@ class OpenRedirect(config: Config) :
 
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
-    val userInput = expression.handlerUserInput() ?: return
+    val userInput = expression.redirectInput() ?: return
     val tainted =
         when (expression.calleeName) {
-          in REDIRECT_CALLS -> expression.argument(0)?.let { userInput.reachesTarget(it) } == true
+          in REDIRECT_CALLS -> expression.argument(0)?.let { userInput.isTainted(it) } == true
           "getRequestDispatcher" ->
               expression.argument(0)?.let { userInput.isTainted(it) } == true &&
                   expression.isDispatched()
           in HEADER_CALLS ->
               expression.argument(0)?.isLocationHeader() == true &&
-                  expression.argument(1)?.let { userInput.reachesTarget(it) } == true
+                  expression.argument(1)?.let { userInput.isTainted(it) } == true
           else -> false
         }
     if (tainted) reportRedirect(expression)
@@ -116,21 +113,17 @@ class OpenRedirect(config: Config) :
         (target as? KtNameReferenceExpression)?.getReferencedName()
             ?: (target as? KtDotQualifiedExpression)?.selectorName
     val value = expression.right
-    if (
-        name == "location" &&
-            value != null &&
-            expression.handlerUserInput()?.reachesTarget(value) == true
-    ) {
+    if (name == "location" && value != null && expression.isTainted(value)) {
       reportRedirect(expression)
     }
   }
 
   private fun KtExpression.isTainted(value: KtExpression): Boolean =
-      handlerUserInput()?.isTainted(value) == true
+      redirectInput()?.isTainted(value) == true
 
   private fun KtStringTemplateExpression.isTaintedRedirectPrefix(): Boolean =
       entries.firstOrNull()?.text?.startsWithPrefix() == true &&
-          handlerUserInput()?.isTainted(this) == true
+          redirectInput()?.isTainted(this) == true
 
   private fun KtBinaryExpression.startsWithRedirectPrefix(): Boolean {
     if (parent is KtBinaryExpression && (parent as KtBinaryExpression).isPlus()) return false
@@ -164,25 +157,5 @@ class OpenRedirect(config: Config) :
   }
 }
 
-// User input that reaches the redirect target. Input that only expands a fixed-host template does
-// not count.
-private fun UserInput.reachesTarget(element: PsiElement): Boolean =
-    when {
-      !isTainted(element) -> false
-      element is KtCallExpression && element.isFixedHostExpansion() -> false
-      element is KtNameReferenceExpression -> true
-      else -> element.children.none { isTainted(it) } || element.children.any { reachesTarget(it) }
-    }
-
-private fun KtCallExpression.isFixedHostExpansion(): Boolean {
-  if (calleeName !in EXPAND_CALLS) return false
-  val factory =
-      generateSequence((parent as? KtDotQualifiedExpression)?.receiverExpression) {
-            (it as? KtDotQualifiedExpression)?.receiverExpression
-          }
-          .mapNotNull { (it as? KtDotQualifiedExpression)?.selectorExpression as? KtCallExpression }
-          .firstOrNull { it.calleeName in ABSOLUTE_BUILDER_FACTORIES }
-  val template = factory?.argument(0)
-  val literal = template?.constantStringValue()
-  return template != null && (literal == null || FIXED_HOST_TEMPLATE.matches(literal))
-}
+private fun PsiElement.redirectInput(): UserInput? =
+    handlerUserInput(ignoresFixedHostExpansion = true)

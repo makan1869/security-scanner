@@ -18,7 +18,7 @@ The rule reports these items:
 - `RedirectView`, `sendRedirect` and the `Location` header.
 - `getRequestDispatcher(..)`, when the code calls `forward` or `include` on the result.
 
-The rule does not report user input that only fills the variables of a URI template with a fixed host. An example is `UriComponentsBuilder.fromUriString(base).buildAndExpand(id)`. The template must not be user input. If it is a literal, its host must not contain a template variable.
+The rule does not report user input that only fills the variables of a URI template with a fixed host. An example is `UriComponentsBuilder.fromUriString(base).buildAndExpand(id)`. The template must not be user input. If it is a literal, its host must not contain a template variable. No call between the template and the expansion may change the host, for example `host(..)`. This also applies to a local value and to a `redirect:` string that contain the expansion.
 
 **Noncompliant**
 

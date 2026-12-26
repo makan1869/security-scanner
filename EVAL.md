@@ -31,8 +31,11 @@ Evaluate one project at a time. For each project, do these steps:
 2. Examine each finding. Decide if it is a true positive or a false positive.
 3. Fix the false positives that a rule can see in the PSI of one file. Add tests. Do not change the
    existing tests.
-4. Make a draft pull request to `main` with the fixes.
-5. Add a row to the table below. Write the result in a section for the project.
+4. Make a draft pull request to `main` with the fixes. Get a review of the pull request. Fix the
+   problems that the review finds. Finish this pull request before you start step 5.
+5. Make pull requests on the repository of the project for the true positives. See
+   [Pull requests on the scanned project](#pull-requests-on-the-scanned-project).
+6. Add a row to the table below. Write the result in a section for the project.
 
 ### Run a scan
 
@@ -86,6 +89,25 @@ GRADLE_USER_HOME="$(mktemp -d)" ./gradlew -p eval/runner --write-verification-me
   scan -Pinput=/tmp/eval/komga
 ```
 
+### Pull requests on the scanned project
+
+Make these pull requests only after the pull request on security-scanner is finished.
+
+1. Read the security policy (`SECURITY.md`) and the contribution rules (`CONTRIBUTING.md`) of the
+   project. Do not make a pull request when these rules forbid it. Examples are a rule against
+   public reports of vulnerabilities, or a rule against changes from tools or assistants. Write
+   the reason in the section for the project.
+2. Make sure that each true positive is reachable. Find the path from an input, for example an
+   HTTP request, to the code that the finding shows. Write down the steps to reach it. If a
+   finding is correct but not reachable, do not make a pull request for it.
+3. Make one draft pull request for each reachable finding. Keep the change as small as possible.
+   Change only the code that is necessary for the fix.
+4. In the description of the pull request, write these items:
+   - The security problem.
+   - How an attacker can reach the problem.
+   - The fix.
+5. Keep each pull request in draft. Get a review of each pull request before you mark it as ready.
+
 ### Results
 
 | Date | Project | Commit | Findings before | Findings after | True positives | False positives left | Pull request |
@@ -101,6 +123,9 @@ GRADLE_USER_HOME="$(mktemp -d)" ./gradlew -p eval/runner --write-verification-me
 - The false positives that are left need information from other files or data flow. The PSI rules
   cannot get this information. They are in MissingRequestBodyValidation (8),
   SecurityHeadersDisabled (3), CommandInjection (3) and SqlInjection (1).
+- There are no pull requests on komga. Its `SECURITY.md` forbids public reports of
+  vulnerabilities. It also closes reports from static analysis tools and AI without review. Its
+  `CONTRIBUTING.md` closes pull requests from AI assistants without review.
 
 ## Top 100
 

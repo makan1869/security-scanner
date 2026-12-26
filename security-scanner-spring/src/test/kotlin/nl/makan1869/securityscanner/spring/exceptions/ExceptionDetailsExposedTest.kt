@@ -337,4 +337,22 @@ class ExceptionDetailsExposedTest {
       assertThat(lintCatch("DuplicateNameException", it)).describedAs(it).hasSize(1)
     }
   }
+
+  @Test
+  fun `reports deserialization, persistence and connection exceptions with a client error status`() {
+    val caught =
+        listOf(
+            "MismatchedInputException",
+            "InvalidFormatException",
+            "MissingKotlinParameterException",
+            "EntityNotFoundException",
+            "ResourceAccessException",
+            "ConnectException",
+        )
+    caught.forEach {
+      assertThat(lintCatch(it, "throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)"))
+          .describedAs(it)
+          .hasSize(1)
+    }
+  }
 }

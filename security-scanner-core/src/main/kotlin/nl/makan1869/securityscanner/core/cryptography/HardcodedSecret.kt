@@ -36,8 +36,10 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
  * secrets from the environment or from a secret store. The Spring rule of the same name covers
  * `@Value` defaults and `.password()` builders.
  *
- * The rule does not report a value that spells the name of its declaration, for example a header
- * name or a key in a map. It ignores case and the separators `-`, `_`, `.` and space.
+ * The rule does not report a constant with a SCREAMING_CASE name and a value that spells this name.
+ * Such a constant holds the name of a header or a key. The comparison ignores case and the
+ * separators `-`, `_`, `.` and space. The rule still reports `val password = "password"`, because
+ * that is a weak default password.
  *
  * Noncompliant:
  * ```kotlin
@@ -141,7 +143,8 @@ class HardcodedSecret(config: Config) :
 
   // `X_KOBO_SYNCTOKEN = "x-kobo-synctoken"` is the name of a header, not a secret.
   private fun KtExpression?.spellsName(name: String): Boolean =
-      this?.constantStringValue()?.normalizedName() == name.normalizedName()
+      CONSTANT_NAME.matches(name) &&
+          this?.constantStringValue()?.normalizedName() == name.normalizedName()
 
   private fun String.normalizedName(): String = lowercase().filterNot { it in NAME_SEPARATORS }
 
@@ -150,6 +153,7 @@ class HardcodedSecret(config: Config) :
 
   private companion object {
     const val NAME_SEPARATORS = "-_. "
+    val CONSTANT_NAME = Regex("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+|[A-Z][A-Z0-9]+")
     val PRIVATE_KEY_BLOCK = Regex("-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")
     val TOKEN_FORMATS =
         listOf(

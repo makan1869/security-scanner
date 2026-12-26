@@ -14,17 +14,22 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
+
+// Only these replace the wildcard of applyPermitDefaultValues(). addAllowedOrigin(..) keeps it.
+private const val ORIGINS_PROPERTY = "allowedOrigins"
+private const val ORIGINS_SETTER = "setAllowedOrigins"
 
 private val ORIGIN_METHODS =
     setOf(
-        "allowedOrigins",
+        ORIGINS_PROPERTY,
         "allowedOriginPatterns",
         "addAllowedOrigin",
         "addAllowedOriginPattern",
-        "setAllowedOrigins",
+        ORIGINS_SETTER,
         "setAllowedOriginPatterns",
     )
-private val ORIGIN_PROPERTIES = setOf("allowedOrigins", "allowedOriginPatterns")
+private val ORIGIN_PROPERTIES = setOf(ORIGINS_PROPERTY, "allowedOriginPatterns")
 private val CROSS_ORIGIN_ORIGIN_ARGUMENTS = listOf("origins", "value", "originPatterns")
 private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
 
@@ -40,6 +45,9 @@ private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
  * `addEndpoint(..)` with `setAllowedOrigins` or `setAllowedOriginPatterns`). Spring WebSocket only
  * allows the same origin by default, so the rule reports only an explicit wildcard there. Literal
  * `https://` origins are safe.
+ *
+ * The rule does not report `applyPermitDefaultValues()` when the same call chain sets
+ * `allowedOrigins`. That value replaces the wildcard. The rule examines the new value instead.
  *
  * Noncompliant:
  * ```kotlin
@@ -63,6 +71,7 @@ private val CREDENTIALS = Regex("""allowCredentials\s*(=|\()\s*true""")
  * @CrossOrigin(origins = ["https://app.example.com"])
  * registry.addMapping("/api").allowedOrigins("https://app.example.com")
  * registry.addMapping("/dev").allowedOrigins("http://localhost:3000")
+ * CorsConfiguration().applyPermitDefaultValues().apply { allowedOrigins = trustedOrigins }
  * ```
  */
 class CorsAllowsAnyOrigin(config: Config) :
@@ -87,6 +96,7 @@ class CorsAllowsAnyOrigin(config: Config) :
   override fun visitCallExpression(expression: KtCallExpression) {
     super.visitCallExpression(expression)
     if (expression.calleeName == "applyPermitDefaultValues") {
+      if (expression.chainSetsOrigins()) return
       report(
           expression,
           "applyPermitDefaultValues() allows any origin. Configure the trusted origins " +
@@ -111,6 +121,23 @@ class CorsAllowsAnyOrigin(config: Config) :
       report(expression, message(problem, credentials))
     }
   }
+
+  private fun KtCallExpression.chainSetsOrigins(): Boolean {
+    var top: KtExpression = this
+    while (top.parent is KtDotQualifiedExpression) top = top.parent as KtExpression
+    val assigns =
+        top.collectDescendantsOfType<KtBinaryExpression>().any {
+          it.operationToken == KtTokens.EQ && it.left.assignedName() == ORIGINS_PROPERTY
+        }
+    return assigns ||
+        top.collectDescendantsOfType<KtCallExpression>().any {
+          it.calleeName == ORIGINS_SETTER
+        }
+  }
+
+  private fun KtExpression?.assignedName(): String? =
+      (this as? KtNameReferenceExpression)?.getReferencedName()
+          ?: (this as? KtDotQualifiedExpression)?.selectorName
 
   private fun KtCallExpression.chainAllowsCredentials(): Boolean {
     var top: KtExpression = this
